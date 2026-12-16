@@ -210,7 +210,7 @@
               <button type="button" class="linkbtn" id="onlineConfigBtn">设置</button>
             </div>
             <p class="online-hint">
-              先用在线图像模型生成一张更好的底稿，再套上你的参考画风。
+              先用在线图像模型生成一张更好的底稿，再套上你的参考画风。AI 只负责起稿和看图策划，最终画风由你的参考画经本地模型迁移。
               Pollinations / Gemini / OpenAI 兼容只发送文字；DeepSeek 策划会把参考画和文字发给 DeepSeek 用于分析。
               免费接口可能排队、限流，并在右下角带平台标识，失败会自动回落本地构图。
             </p>
@@ -220,7 +220,7 @@
                 <em id="aiPlanModel">deepseek-flash</em>
               </div>
               <p id="aiPlanAnalysis"></p>
-              <div class="ai-plan-prompt"><b>AI 提示词</b><span id="aiPlanPrompt"></span></div>
+              <div class="ai-plan-prompt"><b>AI 提示词（只用于起稿）</b><span id="aiPlanPrompt"></span></div>
             </div>
             <div class="online-config" id="onlineConfig" hidden>
               <label class="online-field">
@@ -253,7 +253,7 @@
 
           <label class="check">
             <input type="checkbox" id="compareToggle" />
-            <span>生成后打开前后对比</span>
+            <span>生成后打开画风对比</span>
           </label>
         </section>
 
@@ -311,12 +311,13 @@
 
         <div class="compare-row" id="compareRow" hidden>
           <span>底稿</span>
-          <input type="range" id="compareRange" min="0" max="100" value="50" aria-label="前后对比" />
+          <input type="range" id="compareRange" min="0" max="100" value="100" aria-label="画风对比：越往右越接近成画，越往左越接近底稿" title="越往右越接近成画，越往左越接近底稿（默认显示成画）" />
           <span>成画</span>
         </div>
+        <div class="compare-hint" id="compareHint" hidden>默认显示成画；往左拖，看底稿</div>
 
         <div class="stage-actions">
-          <button type="button" class="ghost-btn" id="compareBtn" disabled>对比底稿</button>
+          <button type="button" class="ghost-btn" id="compareBtn" disabled>画风对比</button>
           <button type="button" class="download" id="download" disabled>下载 PNG ↓</button>
         </div>
 

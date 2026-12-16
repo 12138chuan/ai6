@@ -63,6 +63,7 @@
     metaTime: $('metaTime'),
     compareRow: $('compareRow'),
     compareRange: $('compareRange'),
+    compareHint: $('compareHint'),
     compareBtn: $('compareBtn'),
     download: $('download'),
     history: $('history'),
@@ -1271,18 +1272,19 @@
   /* ---------- 对比 / 下载 ---------- */
 
   function updateCompare(value) {
-    const v = clamp(parseInt(value, 10) || 0, 0, 100);
-    el.canvasShell.style.setProperty('--clip', v + '%');
-    el.compareLine.style.left = v + '%';
+    const amount = clamp(parseInt(value, 10) || 0, 0, 100);
+    // value = 成画占比：0% 显示底稿，100% 显示成画。
+    el.canvasShell.style.setProperty('--compare', String(amount / 100));
   }
 
   function setCompare(on) {
     const has = !!state.lastBase;
     state.comparing = !!on && has;
     el.canvasShell.classList.toggle('is-compare', state.comparing);
-    el.compareUI.hidden = !state.comparing;
+    el.compareUI.hidden = true;
     el.compareRow.hidden = !state.comparing;
-    el.compareBtn.textContent = state.comparing ? '关闭对比' : '对比底稿';
+    if (el.compareHint) el.compareHint.hidden = !state.comparing;
+    el.compareBtn.textContent = state.comparing ? '关闭对比' : '画风对比';
     if (state.comparing) updateCompare(el.compareRange.value);
   }
 

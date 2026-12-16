@@ -831,7 +831,8 @@ input[type="range"]::-moz-range-thumb {
 #art { z-index: 2; }
 .canvas-shell.is-compare #baseCanvas { display: block; }
 .canvas-shell.is-compare #art {
-  clip-path: inset(0 0 0 var(--clip, 50%));
+  clip-path: none;
+  opacity: var(--compare, 1);
 }
 .canvas-shell.is-compare #compareUI { display: block; }
 
@@ -1050,6 +1051,14 @@ input[type="range"]::-moz-range-thumb {
 }
 .compare-row span:last-child { text-align: right; }
 .compare-row input { height: 14px; margin: 0; }
+.compare-hint {
+  margin: -2px 2px 4px;
+  font-size: 8px;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  text-align: center;
+}
 
 .stage-actions {
   display: flex;
