@@ -81,7 +81,11 @@
     onlineModelRow: $('onlineModelRow'),
     onlineEndpoint: $('onlineEndpoint'),
     onlineEndpointRow: $('onlineEndpointRow'),
-    onlineSave: $('onlineSave')
+    onlineSave: $('onlineSave'),
+    aiPlan: $('aiPlan'),
+    aiPlanModel: $('aiPlanModel'),
+    aiPlanAnalysis: $('aiPlanAnalysis'),
+    aiPlanPrompt: $('aiPlanPrompt')
   };
 
   const MODELS = {
@@ -110,6 +114,7 @@
     styleBottleneck: null,
     bottleneckToken: -1,
     styleDNA: null,
+    aiPlan: null,
     contentImage: null,
     contentName: '',
     contentURL: null,
@@ -452,6 +457,8 @@
     }
     state.bottleneckToken = -1;
     state.styleDNA = null;
+    state.aiPlan = null;
+    renderAIPlan(null);
     state.styleImage = img;
     state.styleName = name || '参考画';
     state.styleURL = url || img.src;
@@ -640,6 +647,7 @@
   function defaultOnlineModel(provider) {
     if (provider === 'gemini') return 'gemini-2.5-flash-image';
     if (provider === 'custom') return 'gpt-image-1';
+    if (provider === 'deepseek') return 'deepseek-flash';
     return '';
   }
 
@@ -649,7 +657,8 @@
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object') {
-          onlineConfig.provider = parsed.provider === 'gemini' || parsed.provider === 'custom' ? parsed.provider : 'pollinations';
+          onlineConfig.provider = (parsed.provider === 'gemini' || parsed.provider === 'custom' || parsed.provider === 'deepseek')
+            ? parsed.provider : 'pollinations';
           onlineConfig.key = typeof parsed.key === 'string' ? parsed.key : '';
           onlineConfig.model = typeof parsed.model === 'string' ? parsed.model : '';
           onlineConfig.endpoint = typeof parsed.endpoint === 'string' ? parsed.endpoint : '';
@@ -691,12 +700,20 @@
     if (provider === 'custom' && !el.onlineModel.value) {
       el.onlineModel.value = 'gpt-image-1';
     }
+    if (provider === 'deepseek' && !el.onlineModel.value) {
+      el.onlineModel.value = 'deepseek-flash';
+    }
+    el.onlineModel.placeholder = provider === 'deepseek' ? 'deepseek-flash'
+      : provider === 'custom' ? 'gpt-image-1' : 'gemini-2.5-flash-image';
+    if (provider !== 'deepseek' && el.aiPlan) el.aiPlan.hidden = true;
+    if (provider === 'deepseek' && state.aiPlan) renderAIPlan(state.aiPlan);
     updateOnlineStatus();
   }
 
   function onlineStatusForForm() {
     const provider = el.onlineProvider.value;
     if (provider === 'pollinations') return '免费接口 · 无需 Key';
+    if (provider === 'deepseek') return el.onlineKey.value.trim() ? 'DeepSeek 已配置' : 'DeepSeek · 需要 Key';
     if (provider === 'gemini') return el.onlineKey.value.trim() ? 'Gemini · 已配置' : 'Gemini · 需要 Key';
     return el.onlineEndpoint.value.trim()
       ? (el.onlineKey.value.trim() ? '自定义 · 已配置' : '自定义 · 无 Key')
@@ -719,6 +736,11 @@
     if (form.provider === 'custom' && !form.endpoint) {
       toast('先填 OpenAI 兼容接口地址');
       el.onlineEndpoint.focus();
+      return;
+    }
+    if (form.provider === 'deepseek' && !form.key) {
+      toast('DeepSeek 策划需要先填 API Key');
+      el.onlineKey.focus();
       return;
     }
     if (!form.model) form.model = defaultOnlineModel(form.provider);
@@ -876,6 +898,87 @@
     throw onlineError('ONLINE_EMPTY', '接口没有返回图片');
   }
 
+  function renderAIPlan(plan) {
+    if (!el.aiPlan) return;
+    if (!plan) {
+      el.aiPlan.hidden = true;
+      el.aiPlanAnalysis.textContent = '';
+      el.aiPlanPrompt.textContent = '';
+      return;
+    }
+    el.aiPlan.hidden = false;
+    el.aiPlanModel.textContent = plan.model || 'deepseek-flash';
+    el.aiPlanAnalysis.textContent = plan.analysis || '';
+    el.aiPlanPrompt.textContent = plan.prompt || '';
+  }
+
+  async function deepseekPlan(prompt) {
+    if (!onlineConfig.key) {
+      throw onlineError('ONLINE_KEY', 'DeepSeek 策划需要 API Key，请先在「设置」里填');
+    }
+    const model = onlineConfig.model || 'deepseek-flash';
+    const styleCanvas = fitImage(state.styleImage, 512);
+    const dataURL = styleCanvas.toDataURL('image/jpeg', 0.82);
+    const tags = state.styleDNA ? state.styleDNA.tags.join('、') : '未知';
+    const userText = '用户想画：' + prompt +
+      '。参考画的本地风格标签：' + tags +
+      '。请看这张参考画，分析它的颜色、笔触、对比和气质，然后写一段英文绘画提示词：保留用户想画的主体，借用参考画的画风，不要复制参考画里的具体物件。';
+    const body = {
+      model: model,
+      messages: [
+        {
+          role: 'system',
+          content: 'You are an art director for a style-transfer painting app. Return JSON only: {"analysis":"<简体中文，80字以内，说明你看到的画风>","prompt":"<English image prompt, 90 words max>"}. Do not use markdown fences.'
+        },
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: userText },
+            { type: 'image_url', image_url: { url: dataURL, detail: 'low' } }
+          ]
+        }
+      ],
+      thinking: { type: 'disabled' },
+      max_tokens: 700
+    };
+    const res = await fetchWithTimeout('https://api.deepseek.com/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + onlineConfig.key
+      },
+      body: JSON.stringify(body)
+    }, 90000);
+    const data = await res.json().catch(function () { return null; });
+    if (!res.ok) {
+      throw onlineError('ONLINE_HTTP', (data && data.error && data.error.message) || ('DeepSeek 返回 ' + res.status));
+    }
+    const content = data && data.choices && data.choices[0] && data.choices[0].message &&
+      data.choices[0].message.content;
+    if (!content) throw onlineError('ONLINE_EMPTY', 'DeepSeek 没有返回文字');
+    let plan = null;
+    try {
+      plan = JSON.parse(content);
+    } catch (err) {
+      const match = String(content).match(/\{[\s\S]*\}/);
+      if (match) {
+        try { plan = JSON.parse(match[0]); } catch (err2) { plan = null; }
+      }
+    }
+    if (!plan || !plan.prompt) {
+      return {
+        analysis: String(content).slice(0, 220),
+        prompt: buildOnlinePrompt(prompt, state.styleDNA),
+        model: model
+      };
+    }
+    return {
+      analysis: String(plan.analysis || '').slice(0, 240),
+      prompt: String(plan.prompt || '').slice(0, 1200),
+      model: model
+    };
+  }
+
   async function generateOnlineBase(prompt, seed, stage) {
     if (el.onlineProvider) {
       Object.assign(onlineConfig, readOnlineForm());
@@ -883,21 +986,39 @@
     }
     const provider = onlineConfig.provider;
     const label = provider === 'gemini' ? 'Gemini'
-      : provider === 'custom' ? '自定义接口' : 'Pollinations';
+      : provider === 'custom' ? '自定义接口'
+        : provider === 'deepseek' ? 'DeepSeek + Pollinations' : 'Pollinations';
     if (navigator.onLine === false) {
       updateOnlineStatus('error', '当前离线 · 回落本地');
       throw onlineError('OFFLINE', '浏览器当前离线，已改用本地构图');
     }
     updateOnlineStatus('busy', '正在联网起稿…');
-    stage('正在联网起稿…', label + ' · 只发送文字', 88);
+    stage('正在联网起稿…',
+      provider === 'deepseek' ? 'DeepSeek 看图策划' : label + ' · 只发送文字', 88);
     try {
       let canvas;
+      let imagePrompt = buildOnlinePrompt(prompt, state.styleDNA);
+      if (provider === 'deepseek') {
+        try {
+          state.aiPlan = await deepseekPlan(prompt);
+          renderAIPlan(state.aiPlan);
+          imagePrompt = state.aiPlan.prompt || imagePrompt;
+          updateOnlineStatus('busy', 'DeepSeek 已策划 · 正在绘图');
+          stage('DeepSeek 已策划，正在联网绘图…', 'Pollinations 底稿', 88);
+        } catch (planErr) {
+          state.aiPlan = null;
+          renderAIPlan(null);
+          console.warn('DeepSeek plan failed', planErr);
+          toast('DeepSeek 策划未成功，已改用普通联网底稿', 3600);
+          updateOnlineStatus('error', 'DeepSeek 未成功 · 改用普通联网');
+        }
+      }
       if (provider === 'gemini') {
-        canvas = await geminiBase(buildOnlinePrompt(prompt, state.styleDNA));
+        canvas = await geminiBase(imagePrompt);
       } else if (provider === 'custom') {
-        canvas = await customBase(buildOnlinePrompt(prompt, state.styleDNA));
+        canvas = await customBase(imagePrompt);
       } else {
-        canvas = await pollinationsBase(buildOnlinePrompt(prompt, state.styleDNA), seed);
+        canvas = await pollinationsBase(imagePrompt, seed);
       }
       updateOnlineStatus('ready', label + ' · 底稿已生成');
       return canvas;
@@ -957,6 +1078,8 @@
     state.busy = true;
     state.compareRequested = el.compareToggle.checked;
     state.current = null;
+    state.aiPlan = null;
+    renderAIPlan(null);
     updateGenerateState();
     setCompare(false);
     el.download.disabled = true;
@@ -993,6 +1116,8 @@
         } catch (err) {
           onlineFailed = String(err && err.message || err);
           console.warn('online base failed', err);
+          state.aiPlan = null;
+          renderAIPlan(null);
           updateOnlineStatus('error', '联网失败 · 回落本地');
           setStatus('联网失败，改用本地构图…', 'busy');
           toast('联网作画未成功，改用本地构图：' + onlineFailed.slice(0, 56), 4200);
@@ -1024,10 +1149,11 @@
       let modelLabel = MODEL_LABEL[state.quality];
       if (state.quality === 'online') {
         const localLabel = localQuality() === 'fine' ? '精细' : '快速';
-        if (onlineUsed) modelLabel = '联网 · 在线底稿';
+        if (onlineUsed) modelLabel = state.aiPlan ? 'DeepSeek 策划 · 联网底稿' : '联网 · 在线底稿';
         else if (state.mode === 'image') modelLabel = '照片底稿 · 本地' + localLabel;
         else modelLabel = '联网失败 · 本地' + localLabel;
       }
+      const aiTag = onlineUsed ? (state.aiPlan ? ' · DeepSeek 策划' : ' · 联网底稿') : '';
 
       paintArt(base, stylized, state.strength / 100);
       state.current = {
@@ -1039,16 +1165,17 @@
         time: elapsed,
         strength: state.strength,
         size: state.size,
-        online: onlineUsed
+        online: onlineUsed,
+        plan: state.aiPlan
       };
 
       el.canvasTag.hidden = false;
-      el.canvasTag.textContent = '画风：' + state.styleName + (onlineUsed ? ' · 联网底稿' : '');
+      el.canvasTag.textContent = '画风：' + state.styleName + aiTag;
       el.metaModel.textContent = modelLabel;
       el.metaTime.textContent = elapsed.toFixed(1) + ' s';
       el.download.disabled = false;
       el.compareBtn.disabled = false;
-      setStatus('画好了 · 画风强度 ' + state.strength + '%' + (onlineUsed ? ' · 联网底稿' : ''), 'ready');
+      setStatus('画好了 · 画风强度 ' + state.strength + '%' + aiTag, 'ready');
       setEngine('ready', engine.backend.toUpperCase() + ' 引擎就绪');
 
       pushHistory(state.current);
@@ -1056,7 +1183,7 @@
         setCompare(true);
         el.compareToggle.checked = true;
       }
-      toast('迁移完成 · ' + elapsed.toFixed(1) + ' 秒' + (onlineUsed ? ' · 联网底稿' : ''));
+      toast('迁移完成 · ' + elapsed.toFixed(1) + ' 秒' + aiTag);
     } catch (err) {
       console.error(err);
       const msg = String(err && err.message || err);
@@ -1122,8 +1249,11 @@
       el.empty.hidden = true;
       el.download.disabled = false;
       el.compareBtn.disabled = false;
+      state.aiPlan = item.plan || null;
+      renderAIPlan(state.aiPlan);
       el.canvasTag.hidden = false;
-      el.canvasTag.textContent = '画风：' + item.styleName;
+      el.canvasTag.textContent = '画风：' + item.styleName +
+        (item.plan ? ' · DeepSeek 策划' : (item.online ? ' · 联网底稿' : ''));
       el.metaModel.textContent = item.model;
       el.metaTime.textContent = item.time.toFixed(1) + ' s';
       setStatus('回看 · ' + (index + 1) + ' / ' + state.history.length, 'ready');

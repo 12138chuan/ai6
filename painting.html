@@ -211,13 +211,23 @@
             </div>
             <p class="online-hint">
               先用在线图像模型生成一张更好的底稿，再套上你的参考画风。
-              只发送文字描述，参考画不上传；免费接口可能排队、限流，并在右下角带平台标识，失败会自动回落本地构图。
+              Pollinations / Gemini / OpenAI 兼容只发送文字；DeepSeek 策划会把参考画和文字发给 DeepSeek 用于分析。
+              免费接口可能排队、限流，并在右下角带平台标识，失败会自动回落本地构图。
             </p>
+            <div class="ai-plan" id="aiPlan" hidden>
+              <div class="ai-plan-head">
+                <span>DeepSeek 看图策划</span>
+                <em id="aiPlanModel">deepseek-flash</em>
+              </div>
+              <p id="aiPlanAnalysis"></p>
+              <div class="ai-plan-prompt"><b>AI 提示词</b><span id="aiPlanPrompt"></span></div>
+            </div>
             <div class="online-config" id="onlineConfig" hidden>
               <label class="online-field">
                 <span>服务</span>
                 <select id="onlineProvider">
                   <option value="pollinations">Pollinations · 免费，无需 Key</option>
+                  <option value="deepseek">DeepSeek 看图策划 + Pollinations 底稿</option>
                   <option value="gemini">Gemini · 需要 API Key</option>
                   <option value="custom">OpenAI 兼容 · 需要 Key</option>
                 </select>
@@ -252,7 +262,7 @@
             <span id="generateLabel">开始迁移 →</span>
           </button>
           <p class="form-note">
-            本地模式在显卡上计算，不上传图片；联网模式只发送文字描述。首次加载约 12–18 MB 模型。
+            本地模式在显卡上计算，不上传图片；联网模式通常只发送文字，DeepSeek 策划会额外发送参考画。首次加载约 12–18 MB 模型。
           </p>
           <div class="engine-pill" id="enginePill"><i></i><span>引擎待命</span></div>
         </div>
@@ -382,7 +392,7 @@
       <div class="source-note">
         <p><b>公版名画：</b>《星月夜》梵高 1889、《日出·印象》莫奈 1872、《神奈川冲浪里》葛饰北斋 1831，均为公有领域作品。</p>
         <p><b>模型文件：</b>在 <code>assets/ai/</code>，约 21 MB（含样例图）；代码、许可证与替换说明见该目录下的 <code>README.md</code>。</p>
-        <p><b>联网作画：</b>默认使用 Pollinations 免费接口，也可切换到 Gemini / OpenAI 兼容接口；它们是可选第三方服务，不属于本站的开源模型。</p>
+        <p><b>联网作画：</b>默认使用 Pollinations 免费接口；也可以切换到 DeepSeek 看图策划、Gemini 或 OpenAI 兼容接口。它们是可选第三方服务，不属于本站的开源模型。</p>
       </div>
     </section>
 
@@ -404,7 +414,7 @@
         </article>
         <article>
           <h3>联网是可选项</h3>
-          <p>默认的 Pollinations 免费、无需 Key，但可能排队、限流或带平台标识；失败会自动回落本地构图。也可以在自己的浏览器里填 Gemini / OpenAI 兼容的 Key，质量更稳。</p>
+          <p>默认的 Pollinations 免费、无需 Key，但可能排队、限流或带平台标识；失败会自动回落本地构图。也可以填 DeepSeek / Gemini / OpenAI 兼容的 Key：DeepSeek 会先看图写画风分析和提示词，再让 Pollinations 画底稿。</p>
         </article>
       </div>
       <p class="notes-foot">
@@ -416,7 +426,8 @@
         商业使用前请自行确认。本站仅用于《人工智能通识》课程展示。
       </p>
       <p class="notes-foot">
-        隐私：本地模式不上传图片；联网模式只发送文字描述和本地提取的风格标签，参考画不会离开浏览器。
+        隐私：本地模式不上传图片；Pollinations / Gemini / OpenAI 兼容只发送文字描述和本地提取的风格标签。
+        DeepSeek 策划会把参考画和文字发给 DeepSeek 用于分析；如果介意，请不要选它。
         如果填了自己的 API Key，它只保存在本机 localStorage，不会提交给本站。
       </p>
     </section>

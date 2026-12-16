@@ -111,8 +111,9 @@ const MODELS = {
 `assets/js/painting.js` 里的「联网」模式不是这个模型的一部分，而是可选的第三方底稿服务：
 
 - 默认 Pollinations：免费、无需 Key；可能排队、限流，图片右下角会带 `pollinations.ai` 标识。
+- DeepSeek 看图策划：需要 DeepSeek API Key；它会看参考画，写中文画风分析和英文提示词，再交给 Pollinations 画底稿。DeepSeek 本身不直接出图。
 - Gemini / OpenAI 兼容：需要用户自己的 API Key；Key 只存在浏览器 `localStorage`。
 - 联网只生成**底稿**，最终仍然走本目录的本地风格迁移；失败会自动回落本地构图。
-- 参考画不上传，只发送文字描述和本地提取的风格标签。
+- Pollinations / Gemini / OpenAI 兼容只发送文字；DeepSeek 看图策划会额外发送参考画给 DeepSeek。
 
 所以离线使用时，删掉联网代码也不影响风格迁移；联网只是把「文字起稿」这一步换成更好的在线底稿。

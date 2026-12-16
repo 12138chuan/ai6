@@ -634,6 +634,52 @@ input[type="range"]::-moz-range-thumb {
   line-height: 1.65;
   color: var(--muted);
 }
+.ai-plan {
+  margin-top: 9px;
+  padding: 9px 10px;
+  border: 1px solid rgba(201, 168, 124, 0.22);
+  background: rgba(0, 0, 0, 0.18);
+}
+.ai-plan-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+  font-size: 9px;
+  color: var(--gold-2);
+}
+.ai-plan-head em {
+  font-style: normal;
+  font-family: var(--mono);
+  font-size: 7.5px;
+  color: var(--muted);
+}
+.ai-plan p {
+  font-size: 9.5px;
+  line-height: 1.7;
+  color: var(--cream-2);
+}
+.ai-plan-prompt {
+  display: grid;
+  gap: 3px;
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line-soft);
+}
+.ai-plan-prompt b {
+  font-family: var(--mono);
+  font-size: 7.5px;
+  font-weight: 400;
+  color: var(--muted);
+  letter-spacing: 0.06em;
+}
+.ai-plan-prompt span {
+  font-size: 8.5px;
+  line-height: 1.65;
+  color: rgba(244, 239, 230, 0.72);
+  overflow-wrap: anywhere;
+}
 .online-config {
   margin-top: 9px;
   padding-top: 9px;
