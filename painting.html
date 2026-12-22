@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>AI 画风实验室 · 姚佳男</title>
-<meta name="description" content="上传一幅画，用开源的任意风格迁移模型，在你自己的浏览器里把它变成下一张画。本地推理，可选联网生成更好的底稿，不需要 API Key 也能用。" />
+<title>AI 画师 · 姚佳男</title>
+<meta name="description" content="AI 画师：AI 迁移画风大师、简笔画大师、大师相似度，还有画风融合实验室。本地风格迁移，可选 DeepSeek 视觉分析。" />
 <meta name="author" content="姚佳男" />
 <meta name="theme-color" content="#08080a" />
 <link rel="stylesheet" href="assets/style.css" />
@@ -20,7 +20,7 @@
   </a>
   <nav class="nav-links" aria-label="主导航">
     <a href="index.html">首页</a>
-    <a href="painting.html" class="is-current">AI 画风</a>
+    <a href="painting.html" class="is-current">AI 画师</a>
     <a href="knowledge.html">知识串联</a>
     <a href="homework.html">作业</a>
   </nav>
@@ -33,20 +33,19 @@
   <div class="wrap">
 
     <section class="page-head studio-head">
-      <p class="eyebrow"><span class="pulse"></span> 02 / OPEN-SOURCE STYLE TRANSFER</p>
-      <h1>把你的画风，<br class="head-break" /><em>借</em>给下一张画。</h1>
-      <p class="sub">
-        上传一张画，神经网络会提取它的<strong>风格指纹</strong>；再给它一段描述或一张底稿，
-        它就用同一套颜色、笔触和纹理重新画一遍。模型在你的浏览器里运行；
-        本地模式不上传图片、不需要 API Key，联网模式可选。
+      <p class="eyebrow" id="heroEyebrow"><span class="pulse"></span> 02 / OPEN-SOURCE STYLE TRANSFER</p>
+      <h1 id="heroTitle">把你的画风，<br class="head-break" /><em>借</em>给下一张画。</h1>
+      <p class="sub" id="heroSub">
+        上传参考画，神经网络会提取它的<strong>风格指纹</strong>；再给它一段描述或一张底稿，
+        它就用同一套颜色、笔触和纹理重画一遍。现在还可以把两幅画的风格按比例融合；
+        模型在你的浏览器里运行，本地模式不上传图片，联网模式可选。
       </p>
-      <div class="head-badges">
+      <div class="head-badges" id="heroBadges">
         <span>Apache-2.0 开源模型</span>
         <span>100 维风格向量</span>
         <span>WebGL 本地推理</span>
         <span>本地优先 · 可选联网</span>
         <span>画风融合</span>
-        <span>大师相似度</span>
       </div>
     </section>
 
@@ -62,7 +61,7 @@
       </button>
     </div>
 
-    <section class="studio" id="studioRoot" aria-label="AI 画风迁移工作台" data-master="style">
+    <section class="studio" id="studioRoot" aria-label="AI 画师工作台" data-master="style">
 
       <!-- ============ 左侧控制台 ============ -->
       <form class="console" id="studio" autocomplete="off">
@@ -451,7 +450,7 @@
             </label>
             <div class="online-actions">
               <button type="button" id="matchSave">保存到本机</button>
-              <span>与 AI 画风、简笔画共用。</span>
+              <span>与 AI 画师其他功能共用。</span>
             </div>
           </div>
 
@@ -475,7 +474,7 @@
             <div class="empty-frame">
               <span class="empty-seal">像</span>
               <p>你的画，最像哪位大师？</p>
-              <small>左边上传一幅画，开始 AI 画风鉴定</small>
+              <small>左边上传一幅画，开始大师相似度分析</small>
             </div>
           </div>
           <img id="matchPreview" hidden alt="待分析画作" />

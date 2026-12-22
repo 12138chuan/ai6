@@ -1,5 +1,5 @@
 /* ==========================================================
-   AI 画风实验室
+   AI 画师
    开源任意风格迁移 · TensorFlow.js + Magenta 模型
    ========================================================== */
 (function () {
@@ -10,6 +10,10 @@
   const el = {
     studio: $('studio'),
     studioRoot: $('studioRoot'),
+    heroEyebrow: $('heroEyebrow'),
+    heroTitle: $('heroTitle'),
+    heroSub: $('heroSub'),
+    heroBadges: $('heroBadges'),
     compareLeft: $('compareLeft'),
     compareRight: $('compareRight'),
     styleDrop: $('styleDrop'),
@@ -159,6 +163,30 @@
     vangogh: { name: '星月夜', file: 'style-vangogh.jpg' },
     monet: { name: '日出·印象', file: 'style-monet.jpg' },
     hokusai: { name: '神奈川冲浪里', file: 'style-hokusai.jpg' }
+  };
+
+  const HERO_COPY = {
+    style: {
+      eyebrow: '02 / OPEN-SOURCE STYLE TRANSFER',
+      title: '把你的画风，<br class="head-break" /><em>借</em>给下一张画。',
+      sub: '上传参考画，神经网络会提取它的<strong>风格指纹</strong>；再给它一段描述或一张底稿，它就用同一套颜色、笔触和纹理重画一遍。现在还可以把两幅画的风格按比例融合；模型在你的浏览器里运行，本地模式不上传图片，联网模式可选。',
+      badges: ['Apache-2.0 开源模型', '100 维风格向量', 'WebGL 本地推理', '本地优先 · 可选联网', '画风融合'],
+      docTitle: 'AI 画师 · 姚佳男'
+    },
+    sketch: {
+      eyebrow: '02 / LINE ART MASTER',
+      title: '把一幅画，<br class="head-break" />变成一幅<em>简笔画</em>。',
+      sub: '上传一张已有画作，AI 会把复杂细节变成干净的线稿。精细模式在本地提取轮廓，联网模式让 DeepSeek 看图生成 SVG 简笔画；保留构图和神韵，只留下必要的线条。',
+      badges: ['本地线稿', 'DeepSeek SVG', '保留构图', '原图 / 简笔画对比', '不需要 WebGL 模型'],
+      docTitle: 'AI 画师 · 简笔画大师 · 姚佳男'
+    },
+    match: {
+      eyebrow: '02 / ARTIST SIMILARITY',
+      title: '你的画，<br class="head-break" />最像哪位<em>大师</em>？',
+      sub: '上传一张画，DeepSeek 会看它的<strong>颜色、笔触、构图、光影和气质</strong>，结合具体画面特征仔细分析，最后告诉你最像哪位大师，并给出 AI 主观相似率。',
+      badges: ['DeepSeek 视觉分析', 'Top 3 大师', '5 项画面特征', 'AI 主观相似率', '具体画面证据'],
+      docTitle: 'AI 画师 · 大师相似度 · 姚佳男'
+    }
   };
 
   const state = {
@@ -2423,9 +2451,26 @@
     });
   });
 
+  function renderHero(master) {
+    const copy = HERO_COPY[master] || HERO_COPY.style;
+    if (el.heroEyebrow) el.heroEyebrow.innerHTML = '<span class="pulse"></span> ' + copy.eyebrow;
+    if (el.heroTitle) el.heroTitle.innerHTML = copy.title;
+    if (el.heroSub) el.heroSub.innerHTML = copy.sub;
+    if (el.heroBadges) {
+      el.heroBadges.innerHTML = '';
+      copy.badges.forEach(function (text) {
+        const span = document.createElement('span');
+        span.textContent = text;
+        el.heroBadges.appendChild(span);
+      });
+    }
+    document.title = copy.docTitle;
+  }
+
   function setMaster(master, silent) {
     state.master = master === 'sketch' ? 'sketch' : (master === 'match' ? 'match' : 'style');
     el.studioRoot.dataset.master = state.master;
+    renderHero(state.master);
     syncSharedKeyFields();
     Array.prototype.forEach.call(document.querySelectorAll('.master-tabs button'), function (b) {
       const on = b.dataset.master === state.master;
@@ -2552,5 +2597,5 @@
     setStatus('等待第一张画');
   }
 
-  console.log('%c AI 画风实验室 ', 'background:#c9a87c;color:#08080a', 'Magenta arbitrary style transfer · TFJS');
+  console.log('%c AI 画师 ', 'background:#c9a87c;color:#08080a', 'Magenta arbitrary style transfer · TFJS');
 })();
