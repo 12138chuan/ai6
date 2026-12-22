@@ -45,6 +45,8 @@
         <span>100 维风格向量</span>
         <span>WebGL 本地推理</span>
         <span>本地优先 · 可选联网</span>
+        <span>画风融合</span>
+        <span>大师相似度</span>
       </div>
     </section>
 
@@ -54,6 +56,9 @@
       </button>
       <button type="button" data-master="sketch" role="tab" aria-selected="false">
         <span class="master-no">02</span> 简笔画大师
+      </button>
+      <button type="button" data-master="match" role="tab" aria-selected="false">
+        <span class="master-no">03</span> 大师相似度
       </button>
     </div>
 
@@ -115,6 +120,58 @@
             <div class="palette" id="dnaPalette"></div>
             <div class="dna-stats" id="dnaStats"></div>
           </div>
+
+          <div class="fusion-lab master-only-style" id="fusionLab" hidden>
+            <div class="fusion-head">
+              <div>
+                <span class="fusion-kicker">画风融合实验室</span>
+                <p>再加一幅画风，和上面的主画风按比例融合。例如：梵高 + 莫奈，或 简笔画 + 梵高。</p>
+              </div>
+              <span class="fusion-state" id="fusionState">单画风</span>
+            </div>
+            <div class="fusion-grid">
+              <label class="drop drop--fusion" id="fusionDrop" for="fusionFile">
+                <input type="file" id="fusionFile" accept="image/*" hidden />
+                <div class="drop-empty" id="fusionEmpty">
+                  <span class="drop-icon">＋</span>
+                  <b>添加第二幅画风</b>
+                  <span>可选 · 只在本地读取</span>
+                </div>
+                <div class="drop-filled" id="fusionFilled" hidden>
+                  <img id="fusionThumb" alt="第二画风预览" />
+                  <div class="drop-overlay">
+                    <span class="drop-change">点击更换</span>
+                    <span class="drop-name" id="fusionName">第二画风</span>
+                  </div>
+                </div>
+              </label>
+              <div class="fusion-side">
+                <span class="fusion-side-label">或点一张公版名画</span>
+                <div class="fusion-samples" id="fusionSamples">
+                  <button type="button" data-fusion-sample="vangogh">
+                    <img src="assets/ai/samples/style-vangogh-thumb.jpg" alt="梵高《星月夜》" loading="lazy" />
+                    <span>星月夜</span>
+                  </button>
+                  <button type="button" data-fusion-sample="monet">
+                    <img src="assets/ai/samples/style-monet-thumb.jpg" alt="莫奈《日出·印象》" loading="lazy" />
+                    <span>日出·印象</span>
+                  </button>
+                  <button type="button" data-fusion-sample="hokusai">
+                    <img src="assets/ai/samples/style-hokusai-thumb.jpg" alt="葛饰北斋《神奈川冲浪里》" loading="lazy" />
+                    <span>神奈川</span>
+                  </button>
+                </div>
+                <button type="button" class="fusion-clear" id="fusionClear" hidden>移除第二画风</button>
+              </div>
+            </div>
+            <label class="fusion-mix">
+              <span>主画风 <b id="fusionMainPct">60%</b></span>
+              <input type="range" id="fusionMix" min="0" max="100" value="60" />
+              <span>第二画风 <b id="fusionSecondPct">40%</b></span>
+            </label>
+            <p class="fusion-note">融合会把两幅画的 100 维风格向量按比例相加；画什么仍然由内容决定。</p>
+          </div>
+
           <p class="sketch-hint master-only-sketch">上传后：精细模式用本地线稿算法；联网模式让 DeepSeek 看图生成 SVG 简笔画。</p>
         </section>
 
@@ -343,6 +400,126 @@
           </div>
         </div>
       </div>
+
+      <!-- ============ 大师相似度 ============ -->
+      <section class="console match-console" id="matchConsole" aria-label="大师相似度分析">
+        <section class="step">
+          <div class="step-head">
+            <span class="step-no">01</span>
+            <div>
+              <h2>上传你的画</h2>
+              <p>AI 会看颜色、笔触、构图、光影和气质，判断你最像哪位大师。</p>
+            </div>
+            <span class="step-state" id="matchState">未选择</span>
+          </div>
+          <label class="drop drop--match" id="matchDrop" for="matchFile">
+            <input type="file" id="matchFile" accept="image/*" hidden />
+            <div class="drop-empty" id="matchEmptyDrop">
+              <span class="drop-icon">＋</span>
+              <b>把你的画拖进来，或点击选择</b>
+              <span>自己的画、照片、简笔画、截图都可以</span>
+            </div>
+            <div class="drop-filled" id="matchFilled" hidden>
+              <img id="matchThumb" alt="待分析画作预览" />
+              <div class="drop-overlay">
+                <span class="drop-change">点击更换</span>
+                <span class="drop-name" id="matchFileName">你的画</span>
+              </div>
+            </div>
+          </label>
+          <p class="match-hint">DeepSeek 会综合分析画面特征，最后给出最像的大师和相似率；结果仅供趣味参考。</p>
+        </section>
+
+        <section class="step">
+          <div class="step-head">
+            <span class="step-no">02</span>
+            <div>
+              <h2>开始鉴定</h2>
+              <p>使用和画风大师 / 简笔画大师相同的 DeepSeek Key。</p>
+            </div>
+          </div>
+
+          <div class="match-key-status">
+            <span class="online-dot" id="matchKeyDot"></span>
+            <span id="matchKeyStatus">DeepSeek · 需要 Key</span>
+            <button type="button" class="linkbtn" id="matchKeyBtn">设置 Key</button>
+          </div>
+          <div class="online-config" id="matchKeyPanel" hidden>
+            <label class="online-field">
+              <span>DeepSeek API Key</span>
+              <input id="matchKey" type="password" autocomplete="off" placeholder="只保存在本机浏览器" />
+            </label>
+            <div class="online-actions">
+              <button type="button" id="matchSave">保存到本机</button>
+              <span>与 AI 画风、简笔画共用。</span>
+            </div>
+          </div>
+
+          <p class="match-hint">分析时会把这张画发送给 DeepSeek。相似率是 AI 基于画面特征的主观估算，不是学术鉴定，也不代表真实作者身份。</p>
+        </section>
+
+        <div class="console-foot">
+          <button class="btn btn-primary generate" id="matchBtn" type="button">
+            <span id="matchBtnLabel">开始分析 →</span>
+          </button>
+          <p class="form-note">
+            这是视觉分析，不是画风迁移；不会修改你的原图。首次使用需先在设置里输入 DeepSeek Key。
+          </p>
+          <div class="engine-pill" id="matchPill"><i></i><span>DeepSeek 视觉分析</span></div>
+        </div>
+      </section>
+
+      <div class="stage match-stage" id="matchStage">
+        <div class="match-preview-card" id="matchPreviewCard">
+          <div class="match-empty" id="matchEmpty">
+            <div class="empty-frame">
+              <span class="empty-seal">像</span>
+              <p>你的画，最像哪位大师？</p>
+              <small>左边上传一幅画，开始 AI 画风鉴定</small>
+            </div>
+          </div>
+          <img id="matchPreview" hidden alt="待分析画作" />
+          <span class="match-preview-tag" id="matchPreviewTag" hidden></span>
+        </div>
+
+        <div class="match-loading" id="matchLoading" hidden>
+          <div class="ink-loader"><i></i><i></i><i></i></div>
+          <p id="matchLoadingText">DeepSeek 正在看图…</p>
+          <small>正在比较颜色、笔触、构图、光影与气质</small>
+        </div>
+
+        <div class="match-error" id="matchError" hidden></div>
+
+        <div class="match-result" id="matchResult" hidden>
+          <div class="match-verdict">
+            <div class="match-verdict-main">
+              <span class="match-eyebrow">最像的大师</span>
+              <h3 id="matchMaster">—</h3>
+              <p id="matchPeriod">—</p>
+            </div>
+            <div class="match-score-wrap">
+              <div class="match-score" id="matchScoreRing"><span id="matchScore">—</span><small>%</small></div>
+              <span class="match-score-note">AI 主观相似度</span>
+            </div>
+          </div>
+          <div class="match-top3" id="matchTop3"></div>
+          <div class="match-feature-grid" id="matchFeatures"></div>
+          <p class="match-analysis" id="matchAnalysis"></p>
+          <div class="match-lists">
+            <div>
+              <h4>像在哪里</h4>
+              <ul id="matchLike"></ul>
+            </div>
+            <div>
+              <h4>怎么再像一点</h4>
+              <ul id="matchImprove"></ul>
+            </div>
+          </div>
+          <div class="match-disclaimer">
+            AI 根据画面颜色、笔触、构图和气质做出的主观估算，不是学术鉴定，也不代表真实作者身份。
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- ============ 原理 ============ -->
@@ -356,7 +533,7 @@
         <article class="how-card">
           <span class="how-no">01</span>
           <h3>读风格</h3>
-          <p>MobileNet 风格编码器把整幅参考画压成一个 100 维向量。颜色分布、明暗对比、笔触粗细和纹理密度，都被写进这 100 个数字里。</p>
+          <p>MobileNet 风格编码器把整幅参考画压成一个 100 维向量。颜色分布、明暗对比、笔触粗细和纹理密度，都被写进这 100 个数字里。两幅画风还可以按比例相加——这就是「画风融合实验室」。</p>
         </article>
         <article class="how-card">
           <span class="how-no">02</span>

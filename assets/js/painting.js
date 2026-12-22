@@ -24,6 +24,19 @@
     dnaLabel: $('dnaLabel'),
     dnaPalette: $('dnaPalette'),
     dnaStats: $('dnaStats'),
+    fusionLab: $('fusionLab'),
+    fusionDrop: $('fusionDrop'),
+    fusionFile: $('fusionFile'),
+    fusionEmpty: $('fusionEmpty'),
+    fusionFilled: $('fusionFilled'),
+    fusionThumb: $('fusionThumb'),
+    fusionName: $('fusionName'),
+    fusionSamples: $('fusionSamples'),
+    fusionClear: $('fusionClear'),
+    fusionMix: $('fusionMix'),
+    fusionMainPct: $('fusionMainPct'),
+    fusionSecondPct: $('fusionSecondPct'),
+    fusionState: $('fusionState'),
 
     prompt: $('prompt'),
     promptCount: $('promptCount'),
@@ -93,7 +106,42 @@
     aiPlan: $('aiPlan'),
     aiPlanModel: $('aiPlanModel'),
     aiPlanAnalysis: $('aiPlanAnalysis'),
-    aiPlanPrompt: $('aiPlanPrompt')
+    aiPlanPrompt: $('aiPlanPrompt'),
+
+    matchConsole: $('matchConsole'),
+    matchStage: $('matchStage'),
+    matchDrop: $('matchDrop'),
+    matchFile: $('matchFile'),
+    matchEmptyDrop: $('matchEmptyDrop'),
+    matchFilled: $('matchFilled'),
+    matchThumb: $('matchThumb'),
+    matchFileName: $('matchFileName'),
+    matchState: $('matchState'),
+    matchKeyDot: $('matchKeyDot'),
+    matchKeyStatus: $('matchKeyStatus'),
+    matchKeyBtn: $('matchKeyBtn'),
+    matchKeyPanel: $('matchKeyPanel'),
+    matchKey: $('matchKey'),
+    matchSave: $('matchSave'),
+    matchBtn: $('matchBtn'),
+    matchBtnLabel: $('matchBtnLabel'),
+    matchPill: $('matchPill'),
+    matchEmpty: $('matchEmpty'),
+    matchPreview: $('matchPreview'),
+    matchPreviewTag: $('matchPreviewTag'),
+    matchLoading: $('matchLoading'),
+    matchLoadingText: $('matchLoadingText'),
+    matchError: $('matchError'),
+    matchResult: $('matchResult'),
+    matchMaster: $('matchMaster'),
+    matchPeriod: $('matchPeriod'),
+    matchScore: $('matchScore'),
+    matchScoreRing: $('matchScoreRing'),
+    matchTop3: $('matchTop3'),
+    matchFeatures: $('matchFeatures'),
+    matchAnalysis: $('matchAnalysis'),
+    matchLike: $('matchLike'),
+    matchImprove: $('matchImprove')
   };
 
   const MODELS = {
@@ -121,8 +169,21 @@
     styleKey: '',
     styleBottleneck: null,
     bottleneckToken: -1,
+    fusionImage: null,
+    fusionName: '',
+    fusionURL: null,
+    fusionToken: 0,
+    fusionKey: '',
+    fusionBottleneck: null,
+    fusionBottleneckToken: -1,
+    combinedBottleneck: null,
+    fusionMix: 60,
     styleDNA: null,
     aiPlan: null,
+    matchImage: null,
+    matchName: '',
+    matchURL: null,
+    matchResult: null,
     contentImage: null,
     contentName: '',
     contentURL: null,
@@ -235,6 +296,25 @@
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, (size - dw) / 2, (size - dh) / 2, dw, dh);
+    return canvas;
+  }
+
+  function composeStylePair(imgA, imgB) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#101014';
+    ctx.fillRect(0, 0, 1024, 512);
+    ctx.drawImage(fitImage(imgA, 512), 0, 0);
+    ctx.drawImage(fitImage(imgB, 512), 512, 0);
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillRect(8, 8, 28, 26);
+    ctx.fillRect(520, 8, 28, 26);
+    ctx.fillStyle = '#f4efe6';
+    ctx.font = '18px sans-serif';
+    ctx.fillText('A', 18, 28);
+    ctx.fillText('B', 530, 28);
     return canvas;
   }
 
@@ -433,6 +513,7 @@
   /* ---------- 上传 ---------- */
 
   function updateGenerateState() {
+    if (el.fusionMix) el.fusionMix.disabled = state.busy || !state.fusionImage;
     if (state.busy) {
       el.generateBtn.disabled = true;
       el.generateLabel.textContent = state.master === 'sketch' ? '正在生成…' : '正在迁移…';
@@ -444,7 +525,8 @@
       return;
     }
     el.generateBtn.disabled = false;
-    el.generateLabel.textContent = state.master === 'sketch' ? '生成简笔画 →' : '开始迁移 →';
+    el.generateLabel.textContent = state.master === 'sketch' ? '生成简笔画 →'
+      : (state.fusionImage ? '开始融合迁移 →' : '开始迁移 →');
   }
 
   async function setStyleFromFile(file) {
@@ -467,6 +549,10 @@
     if (state.styleBottleneck) {
       state.styleBottleneck.dispose();
       state.styleBottleneck = null;
+    }
+    if (state.combinedBottleneck) {
+      state.combinedBottleneck.dispose();
+      state.combinedBottleneck = null;
     }
     state.bottleneckToken = -1;
     state.styleDNA = null;
@@ -500,11 +586,110 @@
     }
 
     updateGenerateState();
+    updateFusionUI();
     setStatus(state.master === 'sketch' ? '画作已就绪 · 可以生成简笔画' : '画风已就绪 · 可以开始迁移', 'ready');
     if (state.current && state.master === 'style') {
       el.canvasTag.hidden = false;
       el.canvasTag.textContent = '画风：' + state.styleName;
     }
+  }
+
+  function styleDisplayName() {
+    return state.styleName + (state.fusionImage && state.fusionName ? ' + ' + state.fusionName : '');
+  }
+
+  function updateFusionUI() {
+    if (!el.fusionLab) return;
+    el.fusionLab.hidden = !state.styleImage;
+    if (!state.styleImage) return;
+    const active = !!state.fusionImage;
+    el.fusionFilled.hidden = !active;
+    el.fusionEmpty.hidden = active;
+    el.fusionClear.hidden = !active;
+    el.fusionState.textContent = active
+      ? '双画风 · ' + state.fusionMix + ' / ' + (100 - state.fusionMix)
+      : '单画风';
+    el.fusionMix.disabled = !active;
+    el.fusionMainPct.textContent = state.fusionMix + '%';
+    el.fusionSecondPct.textContent = (100 - state.fusionMix) + '%';
+    el.fusionMix.style.setProperty('--fill', state.fusionMix + '%');
+    if (active) {
+      el.fusionThumb.src = state.fusionURL || '';
+      el.fusionName.textContent = state.fusionName || '第二画风';
+    }
+    Array.prototype.forEach.call(el.fusionSamples.querySelectorAll('button'), function (b) {
+      b.classList.toggle('is-on', active && b.dataset.fusionSample === state.fusionKey);
+    });
+    updateGenerateState();
+  }
+
+  async function setFusionFromFile(file) {
+    if (state.busy) {
+      toast('正在迁移，完成后再换第二画风');
+      return;
+    }
+    try {
+      const result = await readFile(file);
+      setFusion(result.img, file.name.replace(/\.[^.]+$/, ''), '', result.url);
+    } catch (err) {
+      toast(err.message);
+    }
+  }
+
+  async function loadFusionSample(key) {
+    const meta = SAMPLE_META[key];
+    if (!meta || state.busy) return;
+    try {
+      const url = 'assets/ai/samples/' + meta.file;
+      const img = await loadImage(url);
+      setFusion(img, meta.name, key, url);
+    } catch (err) {
+      toast('第二幅示例画读取失败，请刷新试试');
+    }
+  }
+
+  function setFusion(img, name, key, url) {
+    if (state.fusionURL && state.fusionURL !== url) revoke(state.fusionURL);
+    if (state.fusionBottleneck) {
+      state.fusionBottleneck.dispose();
+      state.fusionBottleneck = null;
+    }
+    if (state.combinedBottleneck) {
+      state.combinedBottleneck.dispose();
+      state.combinedBottleneck = null;
+    }
+    state.fusionBottleneckToken = -1;
+    state.fusionImage = img;
+    state.fusionName = name || '第二画风';
+    state.fusionURL = url || img.src;
+    state.fusionKey = key || '';
+    state.fusionToken++;
+    state.aiPlan = null;
+    renderAIPlan(null);
+    updateFusionUI();
+    setStatus('第二画风已加入 · 可以融合迁移', 'ready');
+  }
+
+  function clearFusion() {
+    if (state.fusionURL) revoke(state.fusionURL);
+    state.fusionURL = null;
+    if (state.fusionBottleneck) {
+      state.fusionBottleneck.dispose();
+      state.fusionBottleneck = null;
+    }
+    if (state.combinedBottleneck) {
+      state.combinedBottleneck.dispose();
+      state.combinedBottleneck = null;
+    }
+    state.fusionBottleneckToken = -1;
+    state.fusionImage = null;
+    state.fusionName = '';
+    state.fusionKey = '';
+    state.fusionToken++;
+    state.aiPlan = null;
+    renderAIPlan(null);
+    updateFusionUI();
+    setStatus('已移除第二画风 · 恢复单画风迁移', 'ready');
   }
 
   function setContent(img, name, url) {
@@ -608,22 +793,50 @@
     }
   }
 
-  async function getBottleneck(stage) {
-    if (state.styleBottleneck && state.bottleneckToken === state.styleToken) {
-      return state.styleBottleneck;
-    }
-    stage('正在读取这幅画的风格…', '编码成 100 维风格向量', 82);
-    await tf.nextFrame();
-    const c = fitImage(state.styleImage, 256);
-    const bottleneck = tf.tidy(function () {
+  function encodeStyleVector(img) {
+    const c = fitImage(img, 256);
+    return tf.tidy(function () {
       return engine.styleNet.predict(
         tf.browser.fromPixels(c).toFloat().div(tf.scalar(255)).expandDims(0)
       );
     });
-    if (state.styleBottleneck) state.styleBottleneck.dispose();
-    state.styleBottleneck = bottleneck;
-    state.bottleneckToken = state.styleToken;
-    return bottleneck;
+  }
+
+  async function getBottleneck(stage) {
+    if (!state.styleBottleneck || state.bottleneckToken !== state.styleToken) {
+      stage('正在读取这幅画的风格…', '编码成 100 维风格向量', 82);
+      await tf.nextFrame();
+      const bottleneck = encodeStyleVector(state.styleImage);
+      if (state.styleBottleneck) state.styleBottleneck.dispose();
+      state.styleBottleneck = bottleneck;
+      state.bottleneckToken = state.styleToken;
+    }
+    if (!state.fusionImage) {
+      if (state.combinedBottleneck) {
+        state.combinedBottleneck.dispose();
+        state.combinedBottleneck = null;
+      }
+      return state.styleBottleneck;
+    }
+    if (!state.fusionBottleneck || state.fusionBottleneckToken !== state.fusionToken) {
+      stage('正在读取第二种画风…', '再编码成 100 维风格向量', 87);
+      await tf.nextFrame();
+      const fusionBottleneck = encodeStyleVector(state.fusionImage);
+      if (state.fusionBottleneck) state.fusionBottleneck.dispose();
+      state.fusionBottleneck = fusionBottleneck;
+      state.fusionBottleneckToken = state.fusionToken;
+    }
+    if (state.combinedBottleneck) {
+      state.combinedBottleneck.dispose();
+      state.combinedBottleneck = null;
+    }
+    stage('正在融合两种画风…', '100 维风格向量按比例相加', 91);
+    await tf.nextFrame();
+    const mix = clamp(state.fusionMix, 0, 100) / 100;
+    state.combinedBottleneck = tf.tidy(function () {
+      return state.styleBottleneck.mul(mix).add(state.fusionBottleneck.mul(1 - mix));
+    });
+    return state.combinedBottleneck;
   }
 
   async function stylize(base, bottleneck, quality, size) {
@@ -738,7 +951,7 @@
     el.onlineModel.placeholder = provider === 'deepseek' ? 'deepseek-flash'
       : provider === 'custom' ? 'gpt-image-1' : 'gemini-2.5-flash-image';
     if (provider !== 'deepseek' && el.aiPlan) el.aiPlan.hidden = true;
-    if (provider === 'deepseek' && state.aiPlan && state.master !== 'sketch') renderAIPlan(state.aiPlan);
+    if (provider === 'deepseek' && state.aiPlan && state.master === 'style') renderAIPlan(state.aiPlan);
     updateOnlineStatus();
   }
 
@@ -788,6 +1001,8 @@
     if (!form.model) form.model = defaultOnlineModel(form.provider);
     Object.assign(onlineConfig, form);
     syncOnlineForm();
+    syncSharedKeyFields();
+    syncMatchKeyUI();
     try {
       localStorage.setItem(ONLINE_STORAGE_KEY, JSON.stringify(onlineConfig));
       updateOnlineStatus('ready', '已保存到本机');
@@ -961,18 +1176,28 @@
       throw onlineError('ONLINE_KEY', 'DeepSeek 策划需要 API Key');
     }
     const model = aiConfig.deepseekModel || onlineConfig.model || 'deepseek-flash';
-    const styleCanvas = fitImage(state.styleImage, 512);
+    const hasFusion = !!state.fusionImage;
+    const styleCanvas = hasFusion
+      ? composeStylePair(state.styleImage, state.fusionImage)
+      : fitImage(state.styleImage, 512);
     const dataURL = styleCanvas.toDataURL('image/jpeg', 0.82);
     const tags = state.styleDNA ? state.styleDNA.tags.join('、') : '未知';
-    const userText = '用户想画：' + prompt +
-      '。参考画的本地风格标签：' + tags +
-      '。请看这张参考画，分析它的颜色、笔触、对比和气质，然后写一段英文绘画提示词：保留用户想画的主体，借用参考画的画风，不要复制参考画里的具体物件。';
+    const mixA = clamp(state.fusionMix, 0, 100);
+    const userText = hasFusion
+      ? '用户想画：' + prompt +
+        '。参考画 A（左）：' + state.styleName + '，本地标签：' + tags +
+        '；参考画 B（右）：' + state.fusionName + '。融合比例 A ' + mixA + '%、B ' + (100 - mixA) + '%。' +
+        '请看这张左右拼接的参考图，分析两种画风如何融合成一种新画风：颜色、笔触、对比和气质分别贡献了什么，' +
+        '然后写一段英文绘画提示词：保留用户想画的主体，使用融合后的画风，不要复制参考画里的具体物件。'
+      : '用户想画：' + prompt +
+        '。参考画的本地风格标签：' + tags +
+        '。请看这张参考画，分析它的颜色、笔触、对比和气质，然后写一段英文绘画提示词：保留用户想画的主体，借用参考画的画风，不要复制参考画里的具体物件。';
     const body = {
       model: model,
       messages: [
         {
           role: 'system',
-          content: 'You are an art director for a style-transfer painting app. Return JSON only: {"analysis":"<简体中文，80字以内，说明你看到的画风>","prompt":"<English image prompt, 90 words max>"}. Do not use markdown fences.'
+          content: 'You are an art director for a style-transfer painting app. Return JSON only: {"analysis":"<简体中文，80字以内，说明你看到的画风>","prompt":"<English image prompt, 90 words max>"}. If the image shows two references side by side (A left, B right), describe their blended style rather than two separate scenes. Do not use markdown fences.'
         },
         {
           role: 'user',
@@ -1399,6 +1624,346 @@
     }
   }
 
+  /* ---------- 大师相似度 ---------- */
+
+  function parseLooseJSON(text) {
+    try {
+      return JSON.parse(String(text || ''));
+    } catch (err) {
+      const match = String(text || '').match(/\{[\s\S]*\}/);
+      if (!match) return null;
+      try { return JSON.parse(match[0]); } catch (err2) { return null; }
+    }
+  }
+
+  function toPercent(value, fallback) {
+    let n = Number(String(value === undefined || value === null ? '' : value).replace('%', '').trim());
+    if (!isFinite(n)) n = Number(fallback) || 0;
+    if (!isFinite(n)) n = 0;
+    if (n > 0 && n < 1) n *= 100;
+    return clamp(Math.round(n), 0, 100);
+  }
+
+  function normalizeMatch(raw) {
+    const object = raw && typeof raw === 'object' ? raw : {};
+    let master = String(object.master || '').trim();
+    let similarity = toPercent(object.similarity, 0);
+    const period = String(object.period || object.style || '风格待定').trim();
+
+    let top = (Array.isArray(object.top) ? object.top : []).map(function (item) {
+      if (!item || typeof item !== 'object') return null;
+      const name = String(item.master || item.name || '').trim();
+      if (!name) return null;
+      return {
+        master: name,
+        similarity: toPercent(item.similarity, 0),
+        reason: String(item.reason || '').trim()
+      };
+    }).filter(Boolean);
+
+    if (master && !top.some(function (item) { return item.master === master; })) {
+      top.push({ master: master, similarity: similarity, reason: '' });
+    }
+    if (master) {
+      const main = top.find(function (item) { return item.master === master; });
+      if (main && similarity) main.similarity = similarity;
+    }
+    top.sort(function (a, b) { return b.similarity - a.similarity; });
+    top = top.slice(0, 3);
+    if (!top.length) top = [{ master: master || '未知大师', similarity: similarity, reason: '' }];
+    master = top[0].master;
+    similarity = top[0].similarity;
+
+    const labelMap = {
+      color: '色彩', '颜色': '色彩',
+      brush: '笔触', brushwork: '笔触', '笔触': '笔触',
+      composition: '构图', '构图': '构图',
+      light: '光影', lighting: '光影', '光影': '光影',
+      mood: '气质', atmosphere: '气质', '气质': '气质',
+      texture: '肌理', '肌理': '肌理'
+    };
+    let features = [];
+    if (Array.isArray(object.features)) {
+      features = object.features.map(function (item) {
+        if (!item || typeof item !== 'object') return null;
+        const label = String(item.label || item.name || '').trim();
+        const text = String(item.text || item.value || '').trim();
+        if (!label && !text) return null;
+        return { label: label || '特征', text: text };
+      }).filter(Boolean);
+    } else if (object.features && typeof object.features === 'object') {
+      Object.keys(object.features).forEach(function (key) {
+        features.push({
+          label: labelMap[key] || key,
+          text: String(object.features[key] || '').trim()
+        });
+      });
+    }
+    function strings(value) {
+      if (Array.isArray(value)) return value.map(function (v) { return String(v || '').trim(); }).filter(Boolean);
+      if (typeof value === 'string' && value.trim()) {
+        return value.split(/[；;\n]/).map(function (v) { return v.trim(); }).filter(Boolean);
+      }
+      return [];
+    }
+    const like = strings(object.like).slice(0, 4);
+    const improve = strings(object.improve).slice(0, 4);
+    const analysis = String(object.analysis || object.summary || '').trim();
+    return {
+      master: master,
+      similarity: similarity,
+      period: period,
+      top: top,
+      features: features.slice(0, 6),
+      analysis: analysis || (like.length ? like.join('；') : 'AI 没有返回详细分析。'),
+      like: like,
+      improve: improve
+    };
+  }
+
+  async function deepseekMatch(stage) {
+    const key = getDeepSeekKey();
+    if (!key) throw onlineError('ONLINE_KEY', '大师相似度需要先输入 DeepSeek Key');
+    const model = aiConfig.deepseekModel || onlineConfig.model || 'deepseek-flash';
+    const source = fitImage(state.matchImage, 512).toDataURL('image/jpeg', 0.82);
+    if (stage) stage('DeepSeek 正在看图…', '分析颜色、笔触、构图与气质');
+    const system = [
+      '你是艺术史与绘画风格分析助手。请看用户上传的图像，判断它在视觉风格上最像哪位著名画家或艺术大师。',
+      '这是“风格相似”判断，不是作者身份鉴定；不要声称这幅画一定是某位画家所作。',
+      '只返回一个合法 JSON，不要 Markdown 代码块，不要额外解释。Schema：',
+      '{"master":"最像的大师中文名","similarity":0-100的整数,"period":"风格/流派/时期，20字以内",',
+      '"top":[{"master":"大师名","similarity":0-100,"reason":"30字以内，必须说画面依据"},{"master":"...","similarity":...,"reason":"..."},{"master":"...","similarity":...,"reason":"..."}],',
+      '"features":[{"label":"色彩","text":"..."},{"label":"笔触","text":"..."},{"label":"构图","text":"..."},{"label":"光影","text":"..."},{"label":"气质","text":"..."}],',
+      '"analysis":"150-220字，具体分析颜色、笔触、构图、光影、气质；要指出画面中的具体证据，并解释为什么最像该大师",',
+      '"like":["...","..."],"improve":["...","..."]}',
+      '规则：top 里给出 3 位不同大师，按相似度从高到低排列，相似度要有区分度，不要都写 90 以上；',
+      'features 五项必须给出，文字要具体；like 写 2-3 条“像在哪里”，improve 写 2 条“怎么再像一点”；',
+      '可以参考梵高、莫奈、塞尚、高更、雷诺阿、德加、毕加索、马蒂斯、伦勃朗、维米尔、透纳、康定斯基、蒙德里安、莫兰迪、克里姆特、葛饰北斋、弗里达、爱德华·霍普、马克·罗斯科、安迪·沃霍尔等，也可以选择其他真实大师。',
+      '如果图片是照片、简笔画或不太像名画的图，也请按视觉特征选择最接近的大师，并降低相似度；不确定不要编造。',
+      '全部使用简体中文。'
+    ].join('\n');
+    const body = {
+      model: model,
+      messages: [
+        { role: 'system', content: system },
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: '请鉴定这幅画的画风最像哪位大师，严格按 JSON schema 返回，最后给出最像的大师和相似率。' },
+            { type: 'image_url', image_url: { url: source, detail: 'low' } }
+          ]
+        }
+      ],
+      thinking: { type: 'disabled' },
+      max_tokens: 2200
+    };
+    const res = await fetchWithTimeout('https://api.deepseek.com/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + key
+      },
+      body: JSON.stringify(body)
+    }, 120000);
+    const data = await res.json().catch(function () { return null; });
+    if (!res.ok) {
+      throw onlineError('ONLINE_HTTP', (data && data.error && data.error.message) || ('DeepSeek 返回 ' + res.status));
+    }
+    const content = data && data.choices && data.choices[0] && data.choices[0].message &&
+      data.choices[0].message.content;
+    if (!content) throw onlineError('ONLINE_EMPTY', 'DeepSeek 没有返回分析');
+    const raw = parseLooseJSON(content);
+    if (!raw) throw onlineError('MATCH_PARSE', 'DeepSeek 返回的分析不是 JSON，请再试一次');
+    return normalizeMatch(raw);
+  }
+
+  function setMatchList(list, items) {
+    list.innerHTML = '';
+    items.forEach(function (text) {
+      const li = document.createElement('li');
+      li.textContent = text;
+      list.appendChild(li);
+    });
+  }
+
+  function renderMatchResult(data) {
+    el.matchMaster.textContent = data.master || '未知大师';
+    el.matchPeriod.textContent = data.period || '';
+    el.matchScore.textContent = String(data.similarity);
+    if (el.matchScoreRing) el.matchScoreRing.style.setProperty('--score', String(data.similarity));
+
+    el.matchTop3.innerHTML = '';
+    data.top.forEach(function (item) {
+      const card = document.createElement('div');
+      card.className = 'match-other';
+      const name = document.createElement('b');
+      name.textContent = item.master;
+      const score = document.createElement('span');
+      score.textContent = item.similarity + '%';
+      const bar = document.createElement('div');
+      bar.className = 'match-other-bar';
+      const fill = document.createElement('i');
+      fill.style.width = item.similarity + '%';
+      bar.appendChild(fill);
+      card.appendChild(name);
+      card.appendChild(score);
+      card.appendChild(bar);
+      if (item.reason) {
+        const reason = document.createElement('em');
+        reason.textContent = item.reason;
+        card.appendChild(reason);
+      }
+      el.matchTop3.appendChild(card);
+    });
+
+    el.matchFeatures.innerHTML = '';
+    data.features.forEach(function (item) {
+      const card = document.createElement('div');
+      card.className = 'match-feature';
+      const label = document.createElement('b');
+      label.textContent = item.label;
+      const text = document.createElement('p');
+      text.textContent = item.text;
+      card.appendChild(label);
+      card.appendChild(text);
+      el.matchFeatures.appendChild(card);
+    });
+
+    el.matchAnalysis.textContent = data.analysis;
+    setMatchList(el.matchLike, data.like.length ? data.like : ['—']);
+    setMatchList(el.matchImprove, data.improve.length ? data.improve : ['—']);
+    el.matchResult.hidden = false;
+    el.matchState.textContent = '已分析';
+    el.matchState.classList.add('is-ready');
+    updateMatchButton();
+    try { el.matchResult.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (err) { /* ignore */ }
+  }
+
+  function setMatch(img, name, url) {
+    if (state.matchURL) revoke(state.matchURL);
+    state.matchImage = img;
+    state.matchName = name || '你的画';
+    state.matchURL = url;
+    state.matchResult = null;
+    el.matchThumb.src = state.matchURL;
+    el.matchFileName.textContent = state.matchName;
+    el.matchEmptyDrop.hidden = true;
+    el.matchFilled.hidden = false;
+    el.matchPreview.src = state.matchURL;
+    el.matchPreview.hidden = false;
+    el.matchPreviewTag.textContent = '你的画 · ' + state.matchName;
+    el.matchPreviewTag.hidden = false;
+    el.matchEmpty.hidden = true;
+    el.matchState.textContent = '已选择';
+    el.matchState.classList.add('is-ready');
+    el.matchResult.hidden = true;
+    el.matchError.hidden = true;
+    el.matchLoading.hidden = true;
+    updateMatchButton();
+  }
+
+  async function setMatchFromFile(file) {
+    if (state.busy) {
+      toast('正在分析，完成后再换画');
+      return;
+    }
+    try {
+      const result = await readFile(file);
+      setMatch(result.img, file.name.replace(/\.[^.]+$/, ''), result.url);
+    } catch (err) {
+      toast(err.message);
+    }
+  }
+
+  function showMatchKeyPanel() {
+    el.matchKeyPanel.hidden = false;
+    el.matchKey.focus();
+    try { el.matchKeyPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (err) { /* ignore */ }
+  }
+
+  function syncMatchKeyUI() {
+    if (!el.matchKey) return;
+    const key = getDeepSeekKey();
+    if (document.activeElement !== el.matchKey) el.matchKey.value = onlineConfig.key || '';
+    el.matchKeyStatus.textContent = key ? 'DeepSeek 已配置' : 'DeepSeek · 需要 Key';
+    el.matchKeyDot.className = 'online-dot' + (key ? ' is-ready' : '');
+    if (!key) el.matchKeyPanel.hidden = false;
+  }
+
+  function updateMatchButton() {
+    if (!el.matchBtn) return;
+    if (state.busy) {
+      el.matchBtn.disabled = true;
+      el.matchBtnLabel.textContent = 'DeepSeek 正在看图…';
+      return;
+    }
+    if (!state.matchImage) {
+      el.matchBtn.disabled = true;
+      el.matchBtnLabel.textContent = '先上传你的画';
+      return;
+    }
+    el.matchBtn.disabled = false;
+    el.matchBtnLabel.textContent = state.matchResult ? '重新分析 →' : '开始分析 →';
+  }
+
+  function setMatchPill(text, kind) {
+    if (!el.matchPill) return;
+    el.matchPill.className = 'engine-pill' + (kind ? ' is-' + kind : '');
+    const span = el.matchPill.querySelector('span');
+    if (span) span.textContent = text;
+  }
+
+  function syncSharedKeyFields() {
+    if (el.onlineKey && document.activeElement !== el.onlineKey) el.onlineKey.value = onlineConfig.key || '';
+    if (el.matchKey && document.activeElement !== el.matchKey) el.matchKey.value = onlineConfig.key || '';
+  }
+
+  async function runMatch() {
+    if (state.busy) return;
+    if (!state.matchImage) {
+      toast('先上传一幅画');
+      el.matchDrop.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    if (!getDeepSeekKey()) {
+      showMatchKeyPanel();
+      toast('请先输入一次 DeepSeek API Key，画风 / 简笔画 / 大师相似度共用');
+      return;
+    }
+    state.busy = true;
+    state.matchResult = null;
+    updateMatchButton();
+    el.matchResult.hidden = true;
+    el.matchError.hidden = true;
+    el.matchLoading.hidden = false;
+    el.matchLoadingText.textContent = 'DeepSeek 正在看图…';
+    el.matchState.textContent = '分析中';
+    el.matchState.classList.remove('is-ready');
+    setMatchPill('DeepSeek 正在分析…', 'busy');
+    try {
+      const result = await deepseekMatch(function (text) {
+        el.matchLoadingText.textContent = text;
+      });
+      state.matchResult = result;
+      renderMatchResult(result);
+      el.matchLoading.hidden = true;
+      setMatchPill('DeepSeek 视觉分析', 'ready');
+      toast('分析完成 · 最像 ' + result.master + ' · ' + result.similarity + '%');
+    } catch (err) {
+      console.error(err);
+      el.matchLoading.hidden = true;
+      el.matchError.hidden = false;
+      el.matchError.textContent = '分析失败：' + String(err && err.message || err);
+      el.matchState.textContent = '分析失败';
+      el.matchState.classList.remove('is-ready');
+      setMatchPill('分析失败', 'error');
+      toast('分析失败：' + String(err && err.message || err).slice(0, 100));
+    } finally {
+      state.busy = false;
+      updateMatchButton();
+    }
+  }
+
   async function runGenerate(event) {
     if (event) event.preventDefault();
     if (state.busy) return;
@@ -1506,14 +2071,16 @@
         else modelLabel = '联网失败 · 本地迁移';
       }
       const aiTag = onlineUsed ? (state.aiPlan ? ' · DeepSeek 策划' : ' · 联网底稿') : '';
+      const fusionTag = state.fusionImage ? ' · 双画风融合' : '';
+      const styleLabel = styleDisplayName();
 
       paintArt(base, stylized, state.strength / 100);
       state.current = {
         baseURL: base.toDataURL('image/png'),
         artURL: el.art.toDataURL('image/png'),
         label: state.mode === 'text' ? prompt : state.contentName,
-        styleName: state.styleName,
-        model: modelLabel,
+        styleName: styleLabel,
+        model: modelLabel + fusionTag,
         time: elapsed,
         strength: state.strength,
         size: state.size,
@@ -1523,8 +2090,8 @@
       };
 
       el.canvasTag.hidden = false;
-      el.canvasTag.textContent = '画风：' + state.styleName + aiTag;
-      el.metaModel.textContent = modelLabel;
+      el.canvasTag.textContent = '画风：' + styleLabel + aiTag;
+      el.metaModel.textContent = modelLabel + fusionTag;
       el.metaTime.textContent = elapsed.toFixed(1) + ' s';
       el.download.disabled = false;
       el.compareBtn.disabled = false;
@@ -1536,7 +2103,7 @@
         setCompare(true);
         el.compareToggle.checked = true;
       }
-      toast('迁移完成 · ' + elapsed.toFixed(1) + ' 秒' + aiTag);
+      toast((state.fusionImage ? '融合迁移完成' : '迁移完成') + ' · ' + elapsed.toFixed(1) + ' 秒' + aiTag);
     } catch (err) {
       console.error(err);
       const msg = String(err && err.message || err);
@@ -1701,6 +2268,30 @@
   }
 
   bindDrop(el.styleDrop, el.styleFile, setStyleFromFile);
+  bindDrop(el.fusionDrop, el.fusionFile, setFusionFromFile);
+  bindDrop(el.matchDrop, el.matchFile, setMatchFromFile);
+
+  Array.prototype.forEach.call(el.fusionSamples.querySelectorAll('button'), function (btn) {
+    btn.addEventListener('click', function () {
+      if (state.busy) return;
+      loadFusionSample(btn.dataset.fusionSample);
+    });
+  });
+  el.fusionClear.addEventListener('click', function () {
+    if (state.busy) return;
+    clearFusion();
+  });
+  el.fusionMix.addEventListener('input', function () {
+    if (state.busy) return;
+    state.fusionMix = clamp(parseInt(el.fusionMix.value, 10) || 0, 0, 100);
+    if (state.combinedBottleneck) {
+      state.combinedBottleneck.dispose();
+      state.combinedBottleneck = null;
+    }
+    state.aiPlan = null;
+    renderAIPlan(null);
+    updateFusionUI();
+  });
 
   bindDrop(el.contentDrop, el.contentFile, async function (file) {
     if (state.busy) {
@@ -1784,8 +2375,43 @@
   el.onlineKey.addEventListener('input', function () {
     onlineConfig.key = el.onlineKey.value.trim();
     if (state.master === 'sketch') onlineConfig.provider = 'deepseek';
+    syncSharedKeyFields();
+    syncMatchKeyUI();
     updateOnlineStatus();
   });
+  el.matchKey.addEventListener('input', function () {
+    onlineConfig.key = el.matchKey.value.trim();
+    onlineConfig.provider = 'deepseek';
+    if (el.onlineProvider) el.onlineProvider.value = 'deepseek';
+    if (el.onlineKey) el.onlineKey.value = onlineConfig.key;
+    syncMatchKeyUI();
+  });
+  el.matchKeyBtn.addEventListener('click', function () {
+    el.matchKeyPanel.hidden = !el.matchKeyPanel.hidden;
+    if (!el.matchKeyPanel.hidden) el.matchKey.focus();
+  });
+  el.matchSave.addEventListener('click', function () {
+    const key = el.matchKey.value.trim();
+    if (!key) {
+      toast('先填 DeepSeek API Key');
+      el.matchKey.focus();
+      return;
+    }
+    onlineConfig.key = key;
+    onlineConfig.provider = 'deepseek';
+    if (!onlineConfig.model) onlineConfig.model = defaultOnlineModel('deepseek');
+    syncOnlineForm();
+    syncSharedKeyFields();
+    syncMatchKeyUI();
+    el.matchKeyPanel.hidden = true;
+    try {
+      localStorage.setItem(ONLINE_STORAGE_KEY, JSON.stringify(onlineConfig));
+      toast('DeepSeek Key 已保存 · 画风 / 简笔画 / 大师相似度共用');
+    } catch (err) {
+      toast('浏览器禁止了本地存储，Key 只在本次有效');
+    }
+  });
+  el.matchBtn.addEventListener('click', runMatch);
   el.onlineModel.addEventListener('input', function () { updateOnlineStatus(); });
   el.onlineEndpoint.addEventListener('input', function () { updateOnlineStatus(); });
   el.onlineSave.addEventListener('click', saveOnlineConfig);
@@ -1798,16 +2424,18 @@
   });
 
   function setMaster(master, silent) {
-    state.master = master === 'sketch' ? 'sketch' : 'style';
+    state.master = master === 'sketch' ? 'sketch' : (master === 'match' ? 'match' : 'style');
     el.studioRoot.dataset.master = state.master;
+    syncSharedKeyFields();
     Array.prototype.forEach.call(document.querySelectorAll('.master-tabs button'), function (b) {
       const on = b.dataset.master === state.master;
       b.classList.toggle('is-on', on);
       b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
     const sketch = state.master === 'sketch';
-    el.onlinePanel.hidden = state.quality !== 'online';
-    applyOnlinePanelMode();
+    const match = state.master === 'match';
+    el.onlinePanel.hidden = match ? true : state.quality !== 'online';
+    if (!match) applyOnlinePanelMode();
     el.compareLeft.textContent = sketch ? '原图' : '底稿';
     el.compareRight.textContent = sketch ? '简笔画' : '成画';
     if (el.compareToggleLabel) {
@@ -1818,7 +2446,14 @@
         ? '默认显示简笔画；往左拖，看原图'
         : '默认显示成画；往左拖，看底稿';
     }
-    if (sketch) {
+    if (match) {
+      renderAIPlan(null);
+      syncMatchKeyUI();
+      updateMatchButton();
+      setMatchPill('DeepSeek 视觉分析', state.matchResult ? 'ready' : '');
+      el.metaModel.textContent = 'DeepSeek 视觉分析';
+      setEngine('ready', 'DeepSeek 视觉分析');
+    } else if (sketch) {
       renderAIPlan(null);
       el.metaModel.textContent = state.quality === 'online' ? 'DeepSeek 简笔画' : '本地简笔画';
       setEngine('ready', state.quality === 'online' ? 'DeepSeek 联网' : '本地线稿');
@@ -1828,10 +2463,10 @@
       if (engine.ready) setEngine('ready', engine.backend.toUpperCase() + ' 引擎就绪');
       else setEngine('', '引擎待命 · 首次点击加载');
     }
-    updateGenerateState();
-    if (state.lastBase) setCompare(state.comparing);
+    if (!match) updateGenerateState();
+    if (state.lastBase && !match) setCompare(state.comparing);
     if (!silent) {
-      toast(sketch ? '已切到 简笔画大师' : '已切到 AI 迁移画风大师');
+      toast(match ? '已切到 大师相似度' : (sketch ? '已切到 简笔画大师' : '已切到 AI 迁移画风大师'));
     }
   }
 
@@ -1903,6 +2538,9 @@
   syncOnlineForm();
   setCompare(false);
   setMaster('style', true);
+  updateFusionUI();
+  syncMatchKeyUI();
+  updateMatchButton();
   updateGenerateState();
   el.metaModel.textContent = MODEL_LABEL[state.quality];
 
