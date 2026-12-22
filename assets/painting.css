@@ -13,6 +13,53 @@
 
 .page-painting .wrap { max-width: 1200px; }
 
+/* ---------- 双大师模式切换 ---------- */
+.master-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+.master-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 50px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.018);
+  color: var(--cream-2);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  transition: border-color 0.3s, background 0.3s, color 0.3s;
+}
+.master-tabs button:hover { border-color: rgba(201, 168, 124, 0.55); color: var(--cream); }
+.master-tabs button.is-on {
+  border-color: rgba(201, 168, 124, 0.7);
+  background: rgba(201, 168, 124, 0.1);
+  color: var(--gold-2);
+}
+.master-no {
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  color: var(--gold);
+}
+.master-only-sketch { display: none; }
+#studioRoot[data-master="sketch"] .master-only-style { display: none !important; }
+#studioRoot[data-master="sketch"] .master-only-sketch { display: revert; }
+#studioRoot[data-master="sketch"] #stepContent,
+#studioRoot[data-master="sketch"] .samples-head,
+#studioRoot[data-master="sketch"] .samples,
+#studioRoot[data-master="sketch"] #dna { display: none !important; }
+.sketch-hint,
+.sketch-engine-note {
+  margin-top: 10px;
+  font-size: 9px;
+  line-height: 1.75;
+  color: var(--muted);
+}
+
 /* ---------- 01 页头 ---------- */
 .studio-head { padding-bottom: clamp(26px, 3.6vw, 42px); }
 

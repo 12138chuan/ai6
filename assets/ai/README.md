@@ -26,7 +26,7 @@
 style/model.json            MobileNet 风格编码器
    │                        输出 1×1×1×100 的风格向量
    ▼
-transform-sep/model.json    快速迁移网络（可分离卷积，约 2.3 MB）
+transform-sep/model.json    轻量迁移内核（可分离卷积，约 2.3 MB，384 自动用）
 或
 transform/model.json       精细迁移网络（原始结构，约 8.2 MB）
    │
@@ -35,7 +35,7 @@ transform/model.json       精细迁移网络（原始结构，约 8.2 MB）
 ```
 
 - 风格编码器：`style/model.json` + `group1-shard1of3` … `group1-shard3of3`
-- 快速网络：`transform-sep/model.json` + `group1-shard1of1`
+- 轻量内核：`transform-sep/model.json` + `group1-shard1of1`（384 输出自动用）
 - 精细网络：`transform/model.json` + `group1-shard1of2` / `group1-shard2of2`
 - TensorFlow.js：`vendor/tf.min.js`
 
@@ -108,12 +108,22 @@ const MODELS = {
 
 ## 七、联网作画（可选）
 
-`assets/js/painting.js` 里的「联网」模式不是这个模型的一部分，而是可选的第三方底稿服务：
+`assets/js/painting.js` 里的「联网」模式不是这个模型的一部分，而是可选的第三方服务：
 
-- 默认 Pollinations：免费、无需 Key；可能排队、限流，图片右下角会带 `pollinations.ai` 标识。
-- DeepSeek 看图策划：需要 DeepSeek API Key；它会看参考画，写中文画风分析和英文提示词，再交给 Pollinations 画底稿。DeepSeek 本身不直接出图。
+- 默认 DeepSeek 看图策划：DeepSeek Key 由用户在「联网 → 设置」里输入一次，只保存在浏览器 `localStorage`；画风大师和简笔画大师共用。它会看参考画，写中文画风分析和英文提示词，再交给 Pollinations 画底稿。DeepSeek 本身不直接出图。
+- Pollinations：免费、无需 Key；可能排队、限流，图片右下角会带 `pollinations.ai` 标识。
 - Gemini / OpenAI 兼容：需要用户自己的 API Key；Key 只存在浏览器 `localStorage`。
 - 联网只生成**底稿**，最终仍然走本目录的本地风格迁移；失败会自动回落本地构图。
 - Pollinations / Gemini / OpenAI 兼容只发送文字；DeepSeek 看图策划会额外发送参考画给 DeepSeek。
+
+`assets/js/ai-config.js` 只保留 DeepSeek 模型名等非敏感配置，不包含 Key；Key 只在每个访客的浏览器 `localStorage` 里。
+
+### 简笔画大师
+
+顶部切到「简笔画大师」后：
+
+- **精细**：本地 Sobel 线稿算法，保留轮廓与阴影，不需要联网。
+- **联网**：DeepSeek 看原图，直接返回 SVG 简笔画；使用画风大师里输入的同一把 Key。
+- 两种模式都只生成简笔画，不调用本目录的风格迁移网络。
 
 所以离线使用时，删掉联网代码也不影响风格迁移；联网只是把「文字起稿」这一步换成更好的在线底稿。

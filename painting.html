@@ -48,17 +48,26 @@
       </div>
     </section>
 
-    <section class="studio" aria-label="AI 画风迁移工作台">
+    <div class="master-tabs" role="tablist" aria-label="功能">
+      <button type="button" data-master="style" class="is-on" role="tab" aria-selected="true">
+        <span class="master-no">01</span> AI 迁移画风大师
+      </button>
+      <button type="button" data-master="sketch" role="tab" aria-selected="false">
+        <span class="master-no">02</span> 简笔画大师
+      </button>
+    </div>
+
+    <section class="studio" id="studioRoot" aria-label="AI 画风迁移工作台" data-master="style">
 
       <!-- ============ 左侧控制台 ============ -->
       <form class="console" id="studio" autocomplete="off">
 
-        <section class="step">
+        <section class="step" id="stepStyle">
           <div class="step-head">
             <span class="step-no">01</span>
             <div>
-              <h2>投喂一幅画</h2>
-              <p>油画、水彩、手绘、版画，甚至一张照片都可以。</p>
+              <h2><span class="master-only-style">投喂一幅画</span><span class="master-only-sketch">上传要变简笔画的画作</span></h2>
+              <p><span class="master-only-style">油画、水彩、手绘、版画，甚至一张照片都可以。</span><span class="master-only-sketch">油画、照片、线稿、截图都可以。</span></p>
             </div>
             <span class="step-state" id="styleState">未选择</span>
           </div>
@@ -106,9 +115,10 @@
             <div class="palette" id="dnaPalette"></div>
             <div class="dna-stats" id="dnaStats"></div>
           </div>
+          <p class="sketch-hint master-only-sketch">上传后：精细模式用本地线稿算法；联网模式让 DeepSeek 看图生成 SVG 简笔画。</p>
         </section>
 
-        <section class="step">
+        <section class="step" id="stepContent">
           <div class="step-head">
             <span class="step-no">02</span>
             <div>
@@ -170,16 +180,16 @@
           </div>
         </section>
 
-        <section class="step">
+        <section class="step" id="stepTune">
           <div class="step-head">
-            <span class="step-no">03</span>
+            <span class="step-no"><span class="master-only-style">03</span><span class="master-only-sketch">02</span></span>
             <div>
-              <h2>调一下</h2>
-              <p>强度越高越像原画，越低越保留底稿。</p>
+              <h2><span class="master-only-style">调一下</span><span class="master-only-sketch">选择简笔画方式</span></h2>
+              <p><span class="master-only-style">强度越高越像原画，越低越保留底稿。</span><span class="master-only-sketch">精细是本地线稿，联网是 DeepSeek 看图生成简笔画。</span></p>
             </div>
           </div>
 
-          <label class="slider">
+          <label class="slider master-only-style">
             <span>画风强度 <b id="vStrength">82</b></span>
             <input type="range" id="strength" min="0" max="100" value="82" />
           </label>
@@ -193,24 +203,26 @@
               </div>
             </div>
             <div>
-              <span class="field-label">迁移网络</span>
+              <span class="field-label"><span class="master-only-style">迁移网络</span><span class="master-only-sketch">简笔画方式</span></span>
               <div class="seg" id="qualitySeg">
-                <button type="button" data-quality="fast" class="is-on">快速</button>
-                <button type="button" data-quality="fine">精细</button>
+                <button type="button" data-quality="fine" class="is-on">精细</button>
                 <button type="button" data-quality="online">联网</button>
               </div>
             </div>
           </div>
 
+          <p class="sketch-engine-note master-only-sketch">精细：本地线稿算法，不需要联网。<br>联网：DeepSeek 看图 → SVG 简笔画；首次使用需在「联网 → 设置」里输入一次 Key。</p>
+
           <div class="online-panel" id="onlinePanel" hidden>
             <div class="online-head">
               <span class="online-dot" id="onlineDot"></span>
-              <b>联网作画</b>
-              <span id="onlineStatus">免费接口 · 无需 Key</span>
+              <b id="onlineTitle">联网作画</b>
+              <span id="onlineStatus">DeepSeek · 需要 Key</span>
               <button type="button" class="linkbtn" id="onlineConfigBtn">设置</button>
             </div>
-            <p class="online-hint">
+            <p class="online-hint" id="onlineHint">
               先用在线图像模型生成一张更好的底稿，再套上你的参考画风。AI 只负责起稿和看图策划，最终画风由你的参考画经本地模型迁移。
+              DeepSeek 首次使用需在「设置」里输入一次 Key，Key 只保存在这个浏览器，画风大师和简笔画大师共用。
               Pollinations / Gemini / OpenAI 兼容只发送文字；DeepSeek 策划会把参考画和文字发给 DeepSeek 用于分析。
               免费接口可能排队、限流，并在右下角带平台标识，失败会自动回落本地构图。
             </p>
@@ -223,7 +235,7 @@
               <div class="ai-plan-prompt"><b>AI 提示词（只用于起稿）</b><span id="aiPlanPrompt"></span></div>
             </div>
             <div class="online-config" id="onlineConfig" hidden>
-              <label class="online-field">
+              <label class="online-field" id="onlineServiceRow">
                 <span>服务</span>
                 <select id="onlineProvider">
                   <option value="pollinations">Pollinations · 免费，无需 Key</option>
@@ -253,7 +265,7 @@
 
           <label class="check">
             <input type="checkbox" id="compareToggle" />
-            <span>生成后打开画风对比</span>
+            <span id="compareToggleLabel">生成后打开画风对比</span>
           </label>
         </section>
 
@@ -277,8 +289,8 @@
           <div class="canvas-empty" id="empty">
             <div class="empty-frame">
               <span class="empty-seal">风</span>
-              <p>一张画，换一种笔触。</p>
-              <small>左边上传画风参考，开始第一张迁移</small>
+              <p><span class="master-only-style">一张画，换一种笔触。</span><span class="master-only-sketch">一张画，变一幅简笔画。</span></p>
+              <small><span class="master-only-style">左边上传画风参考，开始第一张迁移</span><span class="master-only-sketch">左边上传画作，开始生成简笔画</span></small>
             </div>
           </div>
 
@@ -310,9 +322,9 @@
         </div>
 
         <div class="compare-row" id="compareRow" hidden>
-          <span>底稿</span>
+          <span id="compareLeft">底稿</span>
           <input type="range" id="compareRange" min="0" max="100" value="100" aria-label="画风对比：越往右越接近成画，越往左越接近底稿" title="越往右越接近成画，越往左越接近底稿（默认显示成画）" />
-          <span>成画</span>
+          <span id="compareRight">成画</span>
         </div>
         <div class="compare-hint" id="compareHint" hidden>默认显示成画；往左拖，看底稿</div>
 
@@ -445,6 +457,7 @@
 
 <script src="assets/ai/vendor/tf.min.js"></script>
 <script src="assets/js/sketch.js"></script>
+<script src="assets/js/ai-config.js"></script>
 <script src="assets/js/painting.js"></script>
 </body>
 </html>

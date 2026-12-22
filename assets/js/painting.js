@@ -9,6 +9,9 @@
 
   const el = {
     studio: $('studio'),
+    studioRoot: $('studioRoot'),
+    compareLeft: $('compareLeft'),
+    compareRight: $('compareRight'),
     styleDrop: $('styleDrop'),
     styleFile: $('styleFile'),
     styleEmpty: $('styleEmpty'),
@@ -41,6 +44,7 @@
     sizeSeg: $('sizeSeg'),
     qualitySeg: $('qualitySeg'),
     compareToggle: $('compareToggle'),
+    compareToggleLabel: $('compareToggleLabel'),
 
     generateBtn: $('generateBtn'),
     generateLabel: $('generateLabel'),
@@ -72,6 +76,9 @@
 
     onlinePanel: $('onlinePanel'),
     onlineStatus: $('onlineStatus'),
+    onlineTitle: $('onlineTitle'),
+    onlineHint: $('onlineHint'),
+    onlineServiceRow: $('onlineServiceRow'),
     onlineDot: $('onlineDot'),
     onlineConfigBtn: $('onlineConfigBtn'),
     onlineConfig: $('onlineConfig'),
@@ -95,8 +102,8 @@
     fine: 'assets/ai/transform/model.json'
   };
   const MODEL_LABEL = {
-    fast: '快速 · 可分离卷积',
-    fine: '精细 · 原始网络',
+    fast: '本地 · 轻量内核',
+    fine: '精细 · 本地迁移',
     online: '联网 · 在线底稿'
   };
   const ONLINE_STORAGE_KEY = 'yao-online-config-v1';
@@ -120,9 +127,10 @@
     contentName: '',
     contentURL: null,
     mode: 'text',
+    master: 'style',
     seed: 2026,
     size: 512,
-    quality: 'fast',
+    quality: 'fine',
     strength: 82,
     busy: false,
     comparing: false,
@@ -143,11 +151,15 @@
   };
 
   const onlineConfig = {
-    provider: 'pollinations',
+    provider: 'deepseek',
     key: '',
-    model: '',
+    model: 'deepseek-flash',
     endpoint: ''
   };
+
+  const aiConfig = window.YAO_AI_CONFIG || {};
+  const STYLE_ONLINE_HINT = el.onlineHint ? el.onlineHint.innerHTML : '';
+  const SKETCH_ONLINE_HINT = '使用同一个 DeepSeek Key（与画风大师共用），只保存在本机浏览器；联网模式会让 DeepSeek 看图生成 SVG 简笔画。';
 
   /* ---------- 小工具 ---------- */
 
@@ -423,7 +435,7 @@
   function updateGenerateState() {
     if (state.busy) {
       el.generateBtn.disabled = true;
-      el.generateLabel.textContent = '正在迁移…';
+      el.generateLabel.textContent = state.master === 'sketch' ? '正在生成…' : '正在迁移…';
       return;
     }
     if (!state.styleImage) {
@@ -432,7 +444,7 @@
       return;
     }
     el.generateBtn.disabled = false;
-    el.generateLabel.textContent = '开始迁移 →';
+    el.generateLabel.textContent = state.master === 'sketch' ? '生成简笔画 →' : '开始迁移 →';
   }
 
   async function setStyleFromFile(file) {
@@ -488,8 +500,8 @@
     }
 
     updateGenerateState();
-    setStatus('画风已就绪 · 可以开始迁移', 'ready');
-    if (state.current) {
+    setStatus(state.master === 'sketch' ? '画作已就绪 · 可以生成简笔画' : '画风已就绪 · 可以开始迁移', 'ready');
+    if (state.current && state.master === 'style') {
       el.canvasTag.hidden = false;
       el.canvasTag.textContent = '画风：' + state.styleName;
     }
@@ -527,9 +539,9 @@
     if (engine[quality]) return engine[quality];
     const path = MODELS[quality];
     if (stage) {
-      stage(quality === 'fast' ? '正在加载快速网络…' : '正在加载精细网络…',
-        quality === 'fast' ? '2.3 MB · 可分离卷积' : '8.2 MB · 原始网络',
-        quality === 'fast' ? 66 : 72);
+      stage(quality === 'fast' ? '正在加载本地迁移网络…' : '正在加载精细迁移网络…',
+        quality === 'fast' ? '384 · 轻量内核' : '512 · 精细内核',
+        66);
     }
     engine[quality] = await tf.loadGraphModel(path);
     return engine[quality];
@@ -550,6 +562,8 @@
       if (!engine.styleNet) {
         setEngine('busy', '连接 WebGL…');
         stage('正在连接 WebGL…', '模型运行在你的显卡上', 8);
+        // 精细迁移网络在 512 输入时需要关闭 packed texture，否则会超过 WebGL 纹理上限。
+        tf.env().set('WEBGL_PACK', false);
         let ok = true;
         try {
           await tf.setBackend('webgl');
@@ -615,14 +629,16 @@
   async function stylize(base, bottleneck, quality, size) {
     const net = engine[quality];
     if (!net) throw new Error('迁移网络尚未加载');
+    const workSize = quality === 'fine' ? 512 : size;
+    const input = workSize === size ? base : fitImage(base, workSize);
     const out = tf.tidy(function () {
-      const x = tf.browser.fromPixels(base).toFloat().div(tf.scalar(255)).expandDims(0);
+      const x = tf.browser.fromPixels(input).toFloat().div(tf.scalar(255)).expandDims(0);
       const y = net.predict([x, bottleneck]);
       return y.squeeze();
     });
     const work = document.createElement('canvas');
-    work.width = size;
-    work.height = size;
+    work.width = workSize;
+    work.height = workSize;
     try {
       await tf.browser.toPixels(out, work);
     } finally {
@@ -639,16 +655,29 @@
     return err;
   }
 
+  function promptForDeepSeekKey() {
+    if (el.onlinePanel) el.onlinePanel.hidden = false;
+    if (el.onlineConfig) el.onlineConfig.hidden = false;
+    if (el.onlinePanel) el.onlinePanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (el.onlineKey) {
+      el.onlineKey.focus();
+    }
+    toast('请先在「联网 → 设置」里输入一次 DeepSeek API Key');
+  }
+
   function localQuality() {
-    if (state.quality === 'online') return state.size === 512 ? 'fine' : 'fast';
-    if (state.quality === 'fine' && state.size === 384) return 'fast';
-    return state.quality;
+    return state.size === 384 ? 'fast' : 'fine';
+  }
+
+  function getDeepSeekKey() {
+    const typed = (state.master === 'sketch' && el.onlineKey) ? el.onlineKey.value.trim() : '';
+    return String(aiConfig.deepseekKey || typed || onlineConfig.key || '').trim();
   }
 
   function defaultOnlineModel(provider) {
     if (provider === 'gemini') return 'gemini-2.5-flash-image';
     if (provider === 'custom') return 'gpt-image-1';
-    if (provider === 'deepseek') return 'deepseek-flash';
+    if (provider === 'deepseek') return aiConfig.deepseekModel || 'deepseek-flash';
     return '';
   }
 
@@ -658,8 +687,8 @@
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object') {
-          onlineConfig.provider = (parsed.provider === 'gemini' || parsed.provider === 'custom' || parsed.provider === 'deepseek')
-            ? parsed.provider : 'pollinations';
+          onlineConfig.provider = (parsed.provider === 'gemini' || parsed.provider === 'custom' || parsed.provider === 'deepseek' || parsed.provider === 'pollinations')
+            ? parsed.provider : 'deepseek';
           onlineConfig.key = typeof parsed.key === 'string' ? parsed.key : '';
           onlineConfig.model = typeof parsed.model === 'string' ? parsed.model : '';
           onlineConfig.endpoint = typeof parsed.endpoint === 'string' ? parsed.endpoint : '';
@@ -682,7 +711,7 @@
 
   function readOnlineForm() {
     return {
-      provider: el.onlineProvider.value,
+      provider: state.master === 'sketch' ? 'deepseek' : el.onlineProvider.value,
       key: el.onlineKey.value.trim(),
       model: el.onlineModel.value.trim(),
       endpoint: el.onlineEndpoint.value.trim()
@@ -692,9 +721,11 @@
   function updateOnlineVisibility() {
     if (!el.onlineProvider) return;
     const provider = el.onlineProvider.value;
-    el.onlineKeyRow.hidden = provider === 'pollinations';
-    el.onlineModelRow.hidden = provider === 'pollinations';
-    el.onlineEndpointRow.hidden = provider !== 'custom';
+    const sketch = state.master === 'sketch';
+    el.onlineServiceRow.hidden = sketch;
+    el.onlineKeyRow.hidden = sketch ? false : (provider === 'pollinations');
+    el.onlineModelRow.hidden = sketch || provider === 'pollinations';
+    el.onlineEndpointRow.hidden = sketch || provider !== 'custom';
     if (provider === 'gemini' && !el.onlineModel.value) {
       el.onlineModel.value = 'gemini-2.5-flash-image';
     }
@@ -707,14 +738,24 @@
     el.onlineModel.placeholder = provider === 'deepseek' ? 'deepseek-flash'
       : provider === 'custom' ? 'gpt-image-1' : 'gemini-2.5-flash-image';
     if (provider !== 'deepseek' && el.aiPlan) el.aiPlan.hidden = true;
-    if (provider === 'deepseek' && state.aiPlan) renderAIPlan(state.aiPlan);
+    if (provider === 'deepseek' && state.aiPlan && state.master !== 'sketch') renderAIPlan(state.aiPlan);
     updateOnlineStatus();
   }
 
+  function applyOnlinePanelMode() {
+    if (!el.onlineTitle) return;
+    const sketch = state.master === 'sketch';
+    el.onlineTitle.textContent = sketch ? 'DeepSeek 简笔画' : '联网作画';
+    if (el.onlineHint) el.onlineHint.innerHTML = sketch ? SKETCH_ONLINE_HINT : STYLE_ONLINE_HINT;
+    updateOnlineVisibility();
+  }
+
   function onlineStatusForForm() {
-    const provider = el.onlineProvider.value;
+    const provider = state.master === 'sketch' ? 'deepseek' : el.onlineProvider.value;
     if (provider === 'pollinations') return '免费接口 · 无需 Key';
-    if (provider === 'deepseek') return el.onlineKey.value.trim() ? 'DeepSeek 已配置' : 'DeepSeek · 需要 Key';
+    if (provider === 'deepseek') {
+      return getDeepSeekKey() ? 'DeepSeek 已配置' : 'DeepSeek · 需要 Key';
+    }
     if (provider === 'gemini') return el.onlineKey.value.trim() ? 'Gemini · 已配置' : 'Gemini · 需要 Key';
     return el.onlineEndpoint.value.trim()
       ? (el.onlineKey.value.trim() ? '自定义 · 已配置' : '自定义 · 无 Key')
@@ -740,12 +781,13 @@
       return;
     }
     if (form.provider === 'deepseek' && !form.key) {
-      toast('DeepSeek 策划需要先填 API Key');
+      toast('DeepSeek 需要先填 API Key');
       el.onlineKey.focus();
       return;
     }
     if (!form.model) form.model = defaultOnlineModel(form.provider);
     Object.assign(onlineConfig, form);
+    syncOnlineForm();
     try {
       localStorage.setItem(ONLINE_STORAGE_KEY, JSON.stringify(onlineConfig));
       updateOnlineStatus('ready', '已保存到本机');
@@ -914,10 +956,11 @@
   }
 
   async function deepseekPlan(prompt) {
-    if (!onlineConfig.key) {
-      throw onlineError('ONLINE_KEY', 'DeepSeek 策划需要 API Key，请先在「设置」里填');
+    const key = getDeepSeekKey();
+    if (!key) {
+      throw onlineError('ONLINE_KEY', 'DeepSeek 策划需要 API Key');
     }
-    const model = onlineConfig.model || 'deepseek-flash';
+    const model = aiConfig.deepseekModel || onlineConfig.model || 'deepseek-flash';
     const styleCanvas = fitImage(state.styleImage, 512);
     const dataURL = styleCanvas.toDataURL('image/jpeg', 0.82);
     const tags = state.styleDNA ? state.styleDNA.tags.join('、') : '未知';
@@ -946,7 +989,7 @@
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + onlineConfig.key
+        'Authorization': 'Bearer ' + key
       },
       body: JSON.stringify(body)
     }, 90000);
@@ -1055,9 +1098,314 @@
     }
   }
 
+  function nextPaint() {
+    return new Promise(function (resolve) {
+      requestAnimationFrame(function () { resolve(); });
+    });
+  }
+
+  function addPaperFinish(ctx, size) {
+    const vignette = ctx.createRadialGradient(size / 2, size / 2, size * 0.22, size / 2, size / 2, size * 0.74);
+    vignette.addColorStop(0, 'rgba(0,0,0,0)');
+    vignette.addColorStop(1, 'rgba(80,70,55,0.10)');
+    ctx.fillStyle = vignette;
+    ctx.fillRect(0, 0, size, size);
+    let seed = (size * 2654435761) >>> 0;
+    function rnd() {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    }
+    ctx.save();
+    for (let i = 0; i < size * 1.4; i++) {
+      ctx.fillStyle = 'rgba(80,70,55,' + (rnd() * 0.025) + ')';
+      ctx.fillRect(rnd() * size, rnd() * size, 1, 1);
+    }
+    ctx.restore();
+  }
+
+  /* ---------- 简笔画大师 ---------- */
+
+  function buildLineArt(source, size) {
+    const canvas = fitImage(source, size);
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const image = ctx.getImageData(0, 0, size, size);
+    const data = image.data;
+    const total = size * size;
+    const gray = new Float32Array(total);
+    for (let i = 0; i < total; i++) {
+      const k = i * 4;
+      gray[i] = (0.299 * data[k] + 0.587 * data[k + 1] + 0.114 * data[k + 2]) / 255;
+    }
+
+    const blur = new Float32Array(total);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        let sum = 0;
+        let count = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          const yy = clamp(y + dy, 0, size - 1);
+          for (let dx = -1; dx <= 1; dx++) {
+            const xx = clamp(x + dx, 0, size - 1);
+            sum += gray[yy * size + xx];
+            count++;
+          }
+        }
+        blur[y * size + x] = sum / count;
+      }
+    }
+
+    const out = ctx.createImageData(size, size);
+    const paper = [247, 243, 233];
+    const ink = [38, 37, 42];
+    const shadow = [190, 180, 165];
+    for (let y = 1; y < size - 1; y++) {
+      for (let x = 1; x < size - 1; x++) {
+        const i = y * size + x;
+        const gx =
+          -blur[i - size - 1] + blur[i - size + 1] +
+          -2 * blur[i - 1] + 2 * blur[i + 1] +
+          -blur[i + size - 1] + blur[i + size + 1];
+        const gy =
+          -blur[i - size - 1] - 2 * blur[i - size] - blur[i - size + 1] +
+          blur[i + size - 1] + 2 * blur[i + size] + blur[i + size + 1];
+        const magnitude = Math.sqrt(gx * gx + gy * gy);
+        let edge = clamp((magnitude - 0.03) / 0.22, 0, 1);
+        edge = Math.pow(edge, 0.75);
+        const shade = clamp((0.62 - gray[i]) * 0.45, 0, 0.35);
+        let r = paper[0] * (1 - shade) + shadow[0] * shade;
+        let g = paper[1] * (1 - shade) + shadow[1] * shade;
+        let b = paper[2] * (1 - shade) + shadow[2] * shade;
+        r = r * (1 - edge) + ink[0] * edge;
+        g = g * (1 - edge) + ink[1] * edge;
+        b = b * (1 - edge) + ink[2] * edge;
+        const k = i * 4;
+        out.data[k] = r;
+        out.data[k + 1] = g;
+        out.data[k + 2] = b;
+        out.data[k + 3] = 255;
+      }
+    }
+    ctx.putImageData(out, 0, 0);
+    addPaperFinish(ctx, size);
+    return canvas;
+  }
+
+  function extractSVG(text) {
+    const match = String(text || '').match(/<svg[\s\S]*?<\/svg>/i);
+    if (!match) throw onlineError('SKETCH_SVG', 'DeepSeek 没有返回 SVG');
+    return match[0];
+  }
+
+  function sanitizeSVG(svgText) {
+    const doc = new DOMParser().parseFromString(svgText, 'image/svg+xml');
+    if (doc.querySelector('parsererror')) {
+      throw onlineError('SKETCH_SVG', 'DeepSeek 返回的 SVG 无法解析');
+    }
+    const svg = doc.documentElement;
+    if (!svg || svg.nodeName.toLowerCase() !== 'svg') {
+      throw onlineError('SKETCH_SVG', 'DeepSeek 返回的不是 SVG');
+    }
+    svg.querySelectorAll('script, foreignObject, iframe, image, object, embed, style').forEach(function (node) {
+      node.remove();
+    });
+    const nodes = [svg].concat(Array.prototype.slice.call(svg.querySelectorAll('*')));
+    nodes.forEach(function (node) {
+      Array.prototype.slice.call(node.attributes || []).forEach(function (attr) {
+        const name = attr.name.toLowerCase();
+        if (name.indexOf('on') === 0 || name === 'href' || name === 'xlink:href' ||
+          (name === 'style' && /url\(/i.test(attr.value))) {
+          node.removeAttribute(attr.name);
+        }
+      });
+    });
+    svg.setAttribute('viewBox', '0 0 512 512');
+    svg.setAttribute('width', '512');
+    svg.setAttribute('height', '512');
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    return new XMLSerializer().serializeToString(svg);
+  }
+
+  function svgToCanvas(svgText, size) {
+    return new Promise(function (resolve, reject) {
+      const blob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = function () {
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#f7f3e9';
+        ctx.fillRect(0, 0, size, size);
+        ctx.drawImage(img, 0, 0, size, size);
+        addPaperFinish(ctx, size);
+        URL.revokeObjectURL(url);
+        resolve(canvas);
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        reject(onlineError('SKETCH_SVG', 'DeepSeek 返回的 SVG 无法渲染'));
+      };
+      img.src = url;
+    });
+  }
+
+  async function deepseekSketch(stage) {
+    const key = getDeepSeekKey();
+    if (!key) throw onlineError('ONLINE_KEY', 'DeepSeek 简笔画需要先输入 DeepSeek Key');
+    const model = aiConfig.deepseekModel || onlineConfig.model || 'deepseek-flash';
+    const source = fitImage(state.styleImage, 512).toDataURL('image/jpeg', 0.82);
+    if (stage) stage('DeepSeek 正在看图…', '生成 SVG 简笔画', 45);
+    const body = {
+      model: model,
+      messages: [
+        {
+          role: 'system',
+          content: 'You are an award-winning minimalist ink illustrator. Convert the input image into a beautiful hand-drawn line-art sketch. Return ONLY valid SVG code, no markdown fences, no explanation. Requirements: viewBox 0 0 512 512, warm cream paper background, dark sepia/ink strokes, no large filled areas except the background, no gradients, no text, no scripts, no raster images. Use organic, slightly wobbly hand-drawn contours, varied line weights, and a few hatching strokes for shadow. Make it look like a charming editorial illustration, not a CAD drawing. Preserve the main subject and composition; simplify tiny details.'
+        },
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'Turn this image into a beautiful simple line drawing. Keep the main subject and composition, remove tiny details, use clean hand-drawn contours.' },
+            { type: 'image_url', image_url: { url: source, detail: 'low' } }
+          ]
+        }
+      ],
+      thinking: { type: 'disabled' },
+      max_tokens: 6000
+    };
+    const res = await fetchWithTimeout('https://api.deepseek.com/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + key
+      },
+      body: JSON.stringify(body)
+    }, 120000);
+    const data = await res.json().catch(function () { return null; });
+    if (!res.ok) {
+      throw onlineError('ONLINE_HTTP', (data && data.error && data.error.message) || ('DeepSeek 返回 ' + res.status));
+    }
+    const content = data && data.choices && data.choices[0] && data.choices[0].message &&
+      data.choices[0].message.content;
+    if (!content) throw onlineError('ONLINE_EMPTY', 'DeepSeek 没有返回 SVG');
+    const svgText = sanitizeSVG(extractSVG(content));
+    return svgToCanvas(svgText, 512);
+  }
+
+  async function runSketchGenerate() {
+    if (state.busy) return;
+    if (!state.styleImage) {
+      toast('先上传一幅画');
+      el.styleDrop.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    if (state.quality === 'online' && !getDeepSeekKey()) {
+      promptForDeepSeekKey();
+      return;
+    }
+
+    state.busy = true;
+    state.compareRequested = el.compareToggle.checked;
+    state.current = null;
+    state.aiPlan = null;
+    renderAIPlan(null);
+    updateGenerateState();
+    setCompare(false);
+    el.download.disabled = true;
+    el.compareBtn.disabled = true;
+    el.canvasTag.hidden = true;
+    el.empty.hidden = true;
+    setEngine('busy', '准备简笔画…');
+    setStatus('正在准备简笔画…', 'busy');
+    setLoading('正在准备简笔画…', '读取画作', 10);
+    await nextPaint();
+
+    const onlineMode = state.quality === 'online';
+    const t0 = performance.now();
+    try {
+      const base = fitImage(state.styleImage, state.size);
+      state.lastBase = base;
+      paintBase(base);
+
+      let sketch;
+      let modelLabel;
+      let onlineUsed = false;
+      if (onlineMode) {
+        setLoading('DeepSeek 正在看图…', '生成 SVG 简笔画', 40);
+        await nextPaint();
+        try {
+          sketch = await deepseekSketch(function (text, sub, percent) {
+            setLoading(text, sub, percent);
+          });
+          modelLabel = 'DeepSeek 简笔画';
+          onlineUsed = true;
+        } catch (err) {
+          console.warn('deepseek sketch failed', err);
+          toast('DeepSeek 简笔画未成功，改用本地线稿：' + String(err.message || err).slice(0, 48), 4200);
+          setLoading('改用本地线稿…', 'DeepSeek 未成功', 65);
+          await nextPaint();
+          sketch = buildLineArt(base, state.size);
+          modelLabel = '本地简笔画';
+        }
+      } else {
+        setLoading('正在提取轮廓…', '本地线稿', 40);
+        await nextPaint();
+        sketch = buildLineArt(base, state.size);
+        modelLabel = '本地简笔画';
+      }
+
+      paintArt(base, sketch, 1);
+      const elapsed = (performance.now() - t0) / 1000;
+      state.current = {
+        baseURL: base.toDataURL('image/png'),
+        artURL: el.art.toDataURL('image/png'),
+        label: '简笔画 · ' + (state.styleName || '画作'),
+        styleName: '简笔画',
+        model: modelLabel,
+        time: elapsed,
+        strength: 100,
+        size: state.size,
+        online: onlineUsed,
+        plan: null,
+        master: 'sketch'
+      };
+
+      el.canvasTag.hidden = false;
+      el.canvasTag.textContent = '简笔画 · ' + (onlineUsed ? 'DeepSeek 联网' : '本地线稿');
+      el.metaModel.textContent = modelLabel;
+      el.metaTime.textContent = elapsed.toFixed(1) + ' s';
+      el.download.disabled = false;
+      el.compareBtn.disabled = false;
+      setStatus('简笔画完成 · ' + (onlineUsed ? 'DeepSeek 联网' : '本地线稿'), 'ready');
+      setEngine('ready', onlineUsed ? 'DeepSeek 联网' : '本地线稿');
+      pushHistory(state.current);
+      if (state.compareRequested) {
+        setCompare(true);
+        el.compareToggle.checked = true;
+      }
+      toast('简笔画完成 · ' + elapsed.toFixed(1) + ' 秒' + (onlineUsed ? ' · DeepSeek' : ' · 本地'));
+    } catch (err) {
+      console.error(err);
+      setStatus('简笔画失败：' + String(err && err.message || err).slice(0, 70), 'error');
+      setEngine('error', '简笔画失败');
+      toast('简笔画失败：' + String(err && err.message || err).slice(0, 90));
+      if (!state.current) el.empty.hidden = false;
+    } finally {
+      state.busy = false;
+      updateGenerateState();
+      hideLoading(180);
+    }
+  }
+
   async function runGenerate(event) {
     if (event) event.preventDefault();
     if (state.busy) return;
+    if (state.master === 'sketch') {
+      await runSketchGenerate();
+      return;
+    }
 
     if (!state.styleImage) {
       toast('先上传一幅画，或点一张公版名画');
@@ -1067,6 +1415,10 @@
     if (state.mode === 'image' && !state.contentImage) {
       toast('切到了底稿模式，先上传一张底稿或照片');
       el.contentDrop.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    if (state.quality === 'online' && el.onlineProvider.value === 'deepseek' && !getDeepSeekKey()) {
+      promptForDeepSeekKey();
       return;
     }
     if (location.protocol === 'file:') {
@@ -1149,10 +1501,9 @@
 
       let modelLabel = MODEL_LABEL[state.quality];
       if (state.quality === 'online') {
-        const localLabel = localQuality() === 'fine' ? '精细' : '快速';
         if (onlineUsed) modelLabel = state.aiPlan ? 'DeepSeek 策划 · 联网底稿' : '联网 · 在线底稿';
-        else if (state.mode === 'image') modelLabel = '照片底稿 · 本地' + localLabel;
-        else modelLabel = '联网失败 · 本地' + localLabel;
+        else if (state.mode === 'image') modelLabel = '照片底稿 · 本地迁移';
+        else modelLabel = '联网失败 · 本地迁移';
       }
       const aiTag = onlineUsed ? (state.aiPlan ? ' · DeepSeek 策划' : ' · 联网底稿') : '';
 
@@ -1167,7 +1518,8 @@
         strength: state.strength,
         size: state.size,
         online: onlineUsed,
-        plan: state.aiPlan
+        plan: state.aiPlan,
+        master: 'style'
       };
 
       el.canvasTag.hidden = false;
@@ -1235,6 +1587,8 @@
     const item = state.history[index];
     if (!item || state.busy) return;
     try {
+      const itemMaster = item.master || 'style';
+      if (state.master !== itemMaster) setMaster(itemMaster, true);
       const size = item.size || 512;
       state.size = size;
       setCanvasSize(el.baseCanvas, size);
@@ -1251,10 +1605,14 @@
       el.download.disabled = false;
       el.compareBtn.disabled = false;
       state.aiPlan = item.plan || null;
-      renderAIPlan(state.aiPlan);
+      renderAIPlan(itemMaster === 'style' ? state.aiPlan : null);
       el.canvasTag.hidden = false;
-      el.canvasTag.textContent = '画风：' + item.styleName +
-        (item.plan ? ' · DeepSeek 策划' : (item.online ? ' · 联网底稿' : ''));
+      if (itemMaster === 'sketch') {
+        el.canvasTag.textContent = '简笔画 · ' + (item.online ? 'DeepSeek 联网' : '本地线稿');
+      } else {
+        el.canvasTag.textContent = '画风：' + item.styleName +
+          (item.plan ? ' · DeepSeek 策划' : (item.online ? ' · 联网底稿' : ''));
+      }
       el.metaModel.textContent = item.model;
       el.metaTime.textContent = item.time.toFixed(1) + ' s';
       setStatus('回看 · ' + (index + 1) + ' / ' + state.history.length, 'ready');
@@ -1283,8 +1641,13 @@
     el.canvasShell.classList.toggle('is-compare', state.comparing);
     el.compareUI.hidden = true;
     el.compareRow.hidden = !state.comparing;
-    if (el.compareHint) el.compareHint.hidden = !state.comparing;
-    el.compareBtn.textContent = state.comparing ? '关闭对比' : '画风对比';
+    if (el.compareHint) {
+      el.compareHint.hidden = !state.comparing;
+      el.compareHint.textContent = state.master === 'sketch'
+        ? '默认显示简笔画；往左拖，看原图'
+        : '默认显示成画；往左拖，看底稿';
+    }
+    el.compareBtn.textContent = state.comparing ? '关闭对比' : (state.master === 'sketch' ? '原图对比' : '画风对比');
     if (state.comparing) updateCompare(el.compareRange.value);
   }
 
@@ -1384,14 +1747,6 @@
     const btn = e.target.closest('button[data-size]');
     if (!btn || state.busy) return;
     state.size = parseInt(btn.dataset.size, 10);
-    if (state.size === 384 && state.quality === 'fine') {
-      state.quality = 'fast';
-      Array.prototype.forEach.call(el.qualitySeg.querySelectorAll('button'), function (b) {
-        b.classList.toggle('is-on', b.dataset.quality === 'fast');
-      });
-      el.metaModel.textContent = MODEL_LABEL.fast;
-      toast('精细网络只支持 512 输出，已切到快速网络');
-    }
     Array.prototype.forEach.call(el.sizeSeg.querySelectorAll('button'), function (b) {
       b.classList.toggle('is-on', b === btn);
     });
@@ -1401,19 +1756,20 @@
     const btn = e.target.closest('button[data-quality]');
     if (!btn || state.busy) return;
     state.quality = btn.dataset.quality;
-    if (state.quality === 'fine' && state.size === 384) {
-      state.size = 512;
-      Array.prototype.forEach.call(el.sizeSeg.querySelectorAll('button'), function (b) {
-        b.classList.toggle('is-on', b.dataset.size === '512');
-      });
-      toast('精细网络使用 512 输出，已切回 512');
-    }
     Array.prototype.forEach.call(el.qualitySeg.querySelectorAll('button'), function (b) {
       b.classList.toggle('is-on', b === btn);
     });
-    el.metaModel.textContent = MODEL_LABEL[state.quality];
+    el.metaModel.textContent = state.master === 'sketch'
+      ? (state.quality === 'online' ? 'DeepSeek 简笔画' : '本地简笔画')
+      : MODEL_LABEL[state.quality];
+    if (state.master === 'sketch') {
+      setEngine('ready', state.quality === 'online' ? 'DeepSeek 联网' : '本地线稿');
+    }
     el.onlinePanel.hidden = state.quality !== 'online';
-    if (state.quality === 'online') {
+    if (state.master === 'sketch') {
+      updateOnlineStatus();
+    }
+    if (state.quality === 'online' && state.master === 'style') {
       updateOnlineStatus();
       if (state.mode === 'image') {
         updateOnlineStatus('', '照片底稿 · 本地迁移');
@@ -1425,10 +1781,59 @@
     el.onlineConfig.hidden = !el.onlineConfig.hidden;
   });
   el.onlineProvider.addEventListener('change', updateOnlineVisibility);
-  el.onlineKey.addEventListener('input', function () { updateOnlineStatus(); });
+  el.onlineKey.addEventListener('input', function () {
+    onlineConfig.key = el.onlineKey.value.trim();
+    if (state.master === 'sketch') onlineConfig.provider = 'deepseek';
+    updateOnlineStatus();
+  });
   el.onlineModel.addEventListener('input', function () { updateOnlineStatus(); });
   el.onlineEndpoint.addEventListener('input', function () { updateOnlineStatus(); });
   el.onlineSave.addEventListener('click', saveOnlineConfig);
+
+  Array.prototype.forEach.call(document.querySelectorAll('.master-tabs button'), function (btn) {
+    btn.addEventListener('click', function () {
+      if (state.busy) return;
+      setMaster(btn.dataset.master);
+    });
+  });
+
+  function setMaster(master, silent) {
+    state.master = master === 'sketch' ? 'sketch' : 'style';
+    el.studioRoot.dataset.master = state.master;
+    Array.prototype.forEach.call(document.querySelectorAll('.master-tabs button'), function (b) {
+      const on = b.dataset.master === state.master;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    const sketch = state.master === 'sketch';
+    el.onlinePanel.hidden = state.quality !== 'online';
+    applyOnlinePanelMode();
+    el.compareLeft.textContent = sketch ? '原图' : '底稿';
+    el.compareRight.textContent = sketch ? '简笔画' : '成画';
+    if (el.compareToggleLabel) {
+      el.compareToggleLabel.textContent = sketch ? '生成后打开原图对比' : '生成后打开画风对比';
+    }
+    if (el.compareHint) {
+      el.compareHint.textContent = sketch
+        ? '默认显示简笔画；往左拖，看原图'
+        : '默认显示成画；往左拖，看底稿';
+    }
+    if (sketch) {
+      renderAIPlan(null);
+      el.metaModel.textContent = state.quality === 'online' ? 'DeepSeek 简笔画' : '本地简笔画';
+      setEngine('ready', state.quality === 'online' ? 'DeepSeek 联网' : '本地线稿');
+    } else {
+      renderAIPlan(state.aiPlan);
+      el.metaModel.textContent = MODEL_LABEL[state.quality];
+      if (engine.ready) setEngine('ready', engine.backend.toUpperCase() + ' 引擎就绪');
+      else setEngine('', '引擎待命 · 首次点击加载');
+    }
+    updateGenerateState();
+    if (state.lastBase) setCompare(state.comparing);
+    if (!silent) {
+      toast(sketch ? '已切到 简笔画大师' : '已切到 AI 迁移画风大师');
+    }
+  }
 
   Array.prototype.forEach.call(document.querySelectorAll('.mode-tabs button'), function (btn) {
     btn.addEventListener('click', function () {
@@ -1497,6 +1902,7 @@
   loadOnlineConfig();
   syncOnlineForm();
   setCompare(false);
+  setMaster('style', true);
   updateGenerateState();
   el.metaModel.textContent = MODEL_LABEL[state.quality];
 
