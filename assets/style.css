@@ -456,6 +456,86 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 }
 .home-foot i { width: 24px; height: 1px; background: rgba(244, 239, 230, 0.24); }
 
+/* ---------- 首页背景音乐 ---------- */
+.bgm {
+  position: fixed;
+  left: clamp(20px, 4vw, 56px);
+  bottom: 76px;
+  z-index: 30;
+}
+.bgm-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 13px 7px 7px;
+  border: 1px solid rgba(201, 168, 124, 0.28);
+  border-radius: 99px;
+  background: rgba(8, 8, 10, 0.66);
+  color: var(--cream-2);
+  backdrop-filter: blur(18px) saturate(1.05);
+  -webkit-backdrop-filter: blur(18px) saturate(1.05);
+  box-shadow: 0 16px 50px rgba(0, 0, 0, 0.3);
+  transition: border-color 0.3s, background 0.3s, transform 0.3s var(--ease);
+}
+.bgm-toggle:hover {
+  border-color: rgba(201, 168, 124, 0.62);
+  background: rgba(8, 8, 10, 0.84);
+  transform: translateY(-1px);
+}
+.bgm.is-playing .bgm-toggle { border-color: rgba(201, 168, 124, 0.52); }
+.bgm-disc {
+  position: relative;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(201, 168, 124, 0.38);
+  background:
+    radial-gradient(circle at 50% 50%, #d8b789 0 7%, #3a3023 8% 10%, transparent 11%),
+    repeating-radial-gradient(circle at 50% 50%, #17171c 0 2px, #09090c 3px 4px);
+  box-shadow: inset 0 0 0 7px #0c0c10, inset 0 0 0 8px rgba(201, 168, 124, 0.18);
+}
+.bgm-disc::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--gold-2);
+}
+.bgm.is-playing .bgm-disc { animation: bgm-spin 7s linear infinite; }
+@keyframes bgm-spin { to { transform: rotate(360deg); } }
+.bgm-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  line-height: 1.25;
+}
+.bgm-meta b {
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  color: var(--cream);
+}
+.bgm-meta small {
+  font-size: 8px;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.bgm-action {
+  margin-left: 3px;
+  padding-left: 9px;
+  border-left: 1px solid rgba(244, 239, 230, 0.14);
+  font-size: 8.5px;
+  letter-spacing: 0.08em;
+  color: var(--gold-2);
+  white-space: nowrap;
+}
+.bgm.is-error .bgm-toggle { opacity: 0.55; cursor: not-allowed; }
+
 /* ---------- 05 通用内页 ---------- */
 .page {
   position: relative;
@@ -572,6 +652,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   }
   .wall-hint { display: none; }
   .home-foot { margin-top: 18px; }
+  .bgm { position: static; align-self: flex-start; margin: 16px 0 0; }
   .nav-links { gap: 15px; }
   .nav-links a { font-size: 12px; }
   .nav-meta { display: none; }

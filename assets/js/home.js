@@ -64,3 +64,53 @@
   render();
   start();
 })();
+
+/* 首页背景音乐：菊次郎的夏天（久石让 · 纯钢琴） */
+(function () {
+  const box = document.getElementById("bgm");
+  const audio = document.getElementById("bgmAudio");
+  const btn = document.getElementById("bgmToggle");
+  const action = document.getElementById("bgmAction");
+  if (!box || !audio || !btn) return;
+
+  audio.volume = 0.5;
+
+  function refresh() {
+    const playing = !audio.paused && !audio.ended && !audio.error;
+    box.classList.toggle("is-playing", playing);
+    btn.setAttribute("aria-pressed", playing ? "true" : "false");
+    btn.setAttribute("aria-label", playing ? "暂停背景音乐：菊次郎的夏天" : "播放背景音乐：菊次郎的夏天");
+    if (action) action.textContent = playing ? "暂停" : "播放";
+  }
+
+  btn.addEventListener("click", function () {
+    if (audio.error) return;
+    if (audio.paused) {
+      const p = audio.play();
+      if (p && p.catch) p.catch(function () { refresh(); });
+    } else {
+      audio.pause();
+    }
+  });
+
+  ["play", "playing", "pause", "ended"].forEach(function (evt) {
+    audio.addEventListener(evt, refresh);
+  });
+  audio.addEventListener("error", function () {
+    box.classList.add("is-error");
+    box.classList.remove("is-playing");
+    if (action) action.textContent = "音频缺失";
+    btn.disabled = true;
+    btn.setAttribute("aria-label", "背景音乐文件未找到");
+  });
+
+  refresh();
+
+  // 浏览器通常会拦截自动播放；被拦截时保留按钮，用户点一下即可。
+  try {
+    const attempt = audio.play();
+    if (attempt && attempt.catch) attempt.catch(function () { refresh(); });
+  } catch (err) {
+    refresh();
+  }
+})();

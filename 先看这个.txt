@@ -4,6 +4,7 @@
 一、本地打开
 双击 start.bat（推荐，会开本地服务器并自动打开浏览器）。
 也可以双击 index.html 看首页；但 AI 画师页必须用 start.bat 打开，直接双击 painting.html 读不到模型文件。
+首页左下角有《菊次郎的夏天》纯钢琴播放器；浏览器会拦截自动播放，点一下「播放」即可。
 
 二、上传到 GitHub 的 ai6
 1. 打开 https://github.com/12138chuan/ai6
@@ -71,6 +72,7 @@ painting.html    AI 迁移画风大师 + 简笔画大师 + 大师相似度
 knowledge.html   知识地图
 homework.html    两次作业
 assets/          样式、脚本、壁纸
+assets/audio/    首页背景音乐 summer-piano.mp3（菊次郎的夏天）
 assets/js/ai-config.js  DeepSeek 模型配置（不含 Key）
 assets/ai/       风格迁移模型 + TensorFlow.js + 公版名画 + 说明
 homework/mlp/    MLP 实验室

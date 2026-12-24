@@ -75,6 +75,19 @@
 
   </div>
 
+  <!-- ===== 首页背景音乐 ===== -->
+  <div class="bgm" id="bgm">
+    <audio id="bgmAudio" src="assets/audio/summer-piano.mp3" loop preload="metadata"></audio>
+    <button class="bgm-toggle" id="bgmToggle" type="button" aria-pressed="false" aria-label="播放背景音乐：菊次郎的夏天" title="播放 / 暂停背景音乐">
+      <span class="bgm-disc" aria-hidden="true"></span>
+      <span class="bgm-meta">
+        <b>菊次郎的夏天</b>
+        <small>久石让 · 纯钢琴</small>
+      </span>
+      <span class="bgm-action" id="bgmAction">播放</span>
+    </button>
+  </div>
+
   <!-- 壁纸控制 -->
   <div class="wall-ui" aria-label="壁纸控制">
     <div class="wall-count"><span id="wallNow">01</span><i>/</i><span>06</span></div>
