@@ -65,7 +65,7 @@
   start();
 })();
 
-/* 首页背景音乐：菊次郎的夏天（久石让 · 纯钢琴） */
+/* 首页背景音乐：Gymnopédie No. 1（Kevin MacLeod · CC BY 4.0） */
 (function () {
   const box = document.getElementById("bgm");
   const audio = document.getElementById("bgmAudio");
@@ -79,7 +79,7 @@
     const playing = !audio.paused && !audio.ended && !audio.error;
     box.classList.toggle("is-playing", playing);
     btn.setAttribute("aria-pressed", playing ? "true" : "false");
-    btn.setAttribute("aria-label", playing ? "暂停背景音乐：菊次郎的夏天" : "播放背景音乐：菊次郎的夏天");
+    btn.setAttribute("aria-label", playing ? "暂停背景音乐：Gymnopédie No. 1" : "播放背景音乐：Gymnopédie No. 1");
     if (action) action.textContent = playing ? "暂停" : "播放";
   }
 

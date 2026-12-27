@@ -535,6 +535,23 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   white-space: nowrap;
 }
 .bgm.is-error .bgm-toggle { opacity: 0.55; cursor: not-allowed; }
+.bgm-credit {
+  display: block;
+  margin: 6px 0 0 12px;
+  font-size: 7.5px;
+  letter-spacing: 0.04em;
+  color: rgba(244, 239, 230, 0.42);
+  text-underline-offset: 2px;
+  transition: color 0.3s;
+}
+.bgm-credit a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgba(201, 168, 124, 0.25);
+  transition: color 0.3s;
+}
+.bgm-credit:hover,
+.bgm-credit a:hover { color: var(--gold-2); }
 
 /* ---------- 05 通用内页 ---------- */
 .page {

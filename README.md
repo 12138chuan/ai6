@@ -14,7 +14,7 @@
 
 | 页面 | 内容 |
 |---|---|
-| `index.html` | 首页：6 张照片壁纸自动轮播；中间是简单自我介绍，文字可选中；底部有《菊次郎的夏天》纯钢琴背景音乐播放器 |
+| `index.html` | 首页：6 张照片壁纸自动轮播；中间是简单自我介绍，文字可选中；底部有 Gymnopédie No. 1 舒缓钢琴背景音乐播放器 |
 | `painting.html` | **AI 画师**：上传一幅画 → 提取 100 维风格向量 → 用这套画风重画文字构图或照片底稿 |
 | `knowledge.html` | 知识串联：16 节点 / 18 关系概念地图 + 20 章 + 16 个应用专题 |
 | `homework.html` | 作业集合：作业一 AI 工具观察；作业二从零复现 MLP（含在线实验室） |
@@ -58,12 +58,15 @@
 
 首页左下角（手机端在自我介绍下方）有一个播放器：
 
-- 曲目：**《菊次郎的夏天》**（久石让 · 纯钢琴）
+- 曲目：**Gymnopédie No. 1**（Erik Satie 作曲，Kevin MacLeod 演奏）
+- 来源：<https://incompetech.com/>
+- 许可：CC BY 4.0（署名：Kevin MacLeod / incompetech.com）
 - 点 **播放 / 暂停** 切换，默认循环播放
-- 文件：`assets/audio/summer-piano.mp3`
+- 文件：`assets/audio/gymnopedie-no1.mp3`
 - 浏览器通常不允许带声音自动播放，所以第一次需要点一下「播放」
+- 首页播放器下方也有署名与许可链接
 
-> 音乐版权归原作者和录音权利方所有。个人课程作品展示使用；如果公开传播或商用，请先确认授权。
+> 这是 Kevin MacLeod 在 incompetech.com 发布的 CC BY 4.0 录音；页面和 `assets/audio/README.txt` 都保留了完整署名。如果之后更换音乐，请同步更新署名和许可。
 
 ### 1. 本地打开
 
@@ -182,8 +185,8 @@ ai6/
 │   │   └── LICENSE-apache-2.0.txt
 │   ├── wallpapers/           6 张壁纸（已裁水印）
 │   ├── audio/
-│   │   ├── summer-piano.mp3  首页背景音乐《菊次郎的夏天》
-│   │   └── README.txt        曲目与版权说明
+│   │   ├── gymnopedie-no1.mp3  首页背景音乐 Gymnopédie No. 1
+│   │   └── README.txt        曲目、来源与许可说明
 │   └── thumb-quest.jpg       小游戏缩略图
 ├── homework/mlp/             作业二的 MLP 交互页
 ├── mlp-quest/                小 P 的 MLP 大冒险（原样保留）
